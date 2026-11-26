@@ -27,6 +27,9 @@ export type QuoteContext = {
   /** 'install' (default) asks for the job site; 'pricing' is a price request
    *  for parts or a layout — no address, sales quotes the order. */
   kind?: 'install' | 'pricing';
+  /** What exactly is being quoted (e.g. a configured layout's parts and
+   *  estimate), shown in the drawer and sent with the lead. */
+  details?: string;
 };
 
 type AsideContextValue = {

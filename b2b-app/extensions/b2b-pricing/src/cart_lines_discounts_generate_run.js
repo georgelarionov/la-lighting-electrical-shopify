@@ -20,48 +20,91 @@ import {
  *    percent off (string ending in %); beats both percents:
  *    {"contractor": 12.5, "wholesale": "30%", "9588593000471": 11}
  *
- * The storefront previews the same rule (app/lib/b2b.tsx, `b2bRule`) — keep
- * the two in sync.
+ * Plus bulk tiers for everyone (product metafield custom.volume_tiers): the
+ * highest tier one line's quantity reaches takes a per-unit amount off.
+ * Products that share custom.volume_pool (ALS: sections + connectors) reach
+ * it together: lines of pooled products with tiers add up, and every line in
+ * the pool gets that tier (connectors ride along without counting). A line
+ * gets one discount — the B2B rule or the tier, whichever saves more.
+ *
+ * The storefront previews the same rules (app/lib/b2b.tsx `b2bRule`,
+ * app/lib/bulk.ts) — keep them in sync.
  *
  * @param {RunInput} input
  * @returns {CartLinesDiscountsGenerateRunResult}
  */
 export function cartLinesDiscountsGenerateRun(input) {
-  const customer = input.cart.buyerIdentity?.customer;
   if (
-    !customer ||
     !input.cart.lines.length ||
     !input.discount.discountClasses.includes(DiscountClass.Product)
   ) {
     return {operations: []};
   }
 
-  const b2b = {
-    id: customer.id.split('/').pop() ?? '',
-    group: customer.group?.value?.trim() || null,
-    pct: 0,
-  };
-  const groups = asObject(input.shop.groups?.jsonValue);
-  b2b.pct = pct(customer.discount?.value) || (b2b.group ? pct(groups[b2b.group]) : 0);
+  // Signed-in customers may have a B2B rule; everyone gets bulk tiers.
+  const customer = input.cart.buyerIdentity?.customer;
+  let b2b = null;
+  if (customer) {
+    b2b = {
+      id: customer.id.split('/').pop() ?? '',
+      group: customer.group?.value?.trim() || null,
+      pct: 0,
+    };
+    const groups = asObject(input.shop.groups?.jsonValue);
+    b2b.pct = pct(customer.discount?.value) || (b2b.group ? pct(groups[b2b.group]) : 0);
+  }
+
+  // Pooled quantity per custom.volume_pool, counted on products with tiers.
+  const pools = {};
+  for (const line of input.cart.lines) {
+    const product = line.merchandise.product;
+    const key = poolOf(product);
+    if (!key || !Array.isArray(product.tiers?.jsonValue)) continue;
+    if (!pools[key]) pools[key] = {tiers: product.tiers.jsonValue, quantity: 0};
+    pools[key].quantity += line.quantity;
+  }
 
   const candidates = [];
   for (const line of input.cart.lines) {
-    const rule = b2bRule(asObject(line.merchandise.prices?.jsonValue), b2b);
-    if (!rule) continue;
-    let value;
-    if ('price' in rule) {
+    const list = Number(line.cost.amountPerQuantity.amount);
+    // One discount per line: whichever saves the buyer more per unit.
+    const offers = [];
+    const rule = b2b && b2bRule(asObject(line.merchandise.prices?.jsonValue), b2b);
+    if (rule && 'price' in rule) {
       // A fixed B2B price is a per-unit amount off the list price; a fixed
       // price at or above list is simply "no discount" (we cannot raise it).
-      const off = Number(line.cost.amountPerQuantity.amount) - rule.price;
-      if (off <= 0) continue;
-      value = {fixedAmount: {amount: off.toFixed(2), appliesToEachItem: true}};
-    } else {
-      value = {percentage: {value: rule.percent}};
+      const off = list - rule.price;
+      offers.push({
+        message: 'B2B pricing',
+        off,
+        value: {fixedAmount: {amount: off.toFixed(2), appliesToEachItem: true}},
+      });
+    } else if (rule) {
+      offers.push({
+        message: 'B2B pricing',
+        off: (list * rule.percent) / 100,
+        value: {percentage: {value: rule.percent}},
+      });
     }
+    const key = poolOf(line.merchandise.product);
+    const tier = key
+      ? pools[key] && bulkRule(pools[key].tiers, pools[key].quantity)
+      : bulkRule(line.merchandise.product?.tiers?.jsonValue, line.quantity);
+    if (tier) {
+      // Same rounding as the storefront: unit price to the cent, then × qty.
+      const off = Math.round(list * 100 - Math.round(list * (100 - tier.pct))) / 100;
+      offers.push({
+        message: `Bulk savings ${tier.pct}%`,
+        off,
+        value: {fixedAmount: {amount: off.toFixed(2), appliesToEachItem: true}},
+      });
+    }
+    const best = offers.filter((o) => o.off > 0).sort((x, y) => y.off - x.off)[0];
+    if (!best) continue;
     candidates.push({
-      message: 'B2B pricing',
+      message: best.message,
       targets: [{cartLine: {id: line.id}}],
-      value,
+      value: best.value,
     });
   }
   if (!candidates.length) return {operations: []};
@@ -76,6 +119,28 @@ export function cartLinesDiscountsGenerateRun(input) {
       },
     ],
   };
+}
+
+/**
+ * The highest bulk tier this line's quantity reaches, or null. Tiers are the
+ * product metafield custom.volume_tiers: [{"min": 6, "pct": 2}, …].
+ * Mirror of tierFor/parseTiers in app/lib/bulk.ts.
+ */
+function bulkRule(tiers, quantity) {
+  if (!Array.isArray(tiers)) return null;
+  let best = null;
+  for (const t of tiers) {
+    const min = Number(t?.min);
+    const p = Number(t?.pct);
+    if (!Number.isInteger(min) || min < 2 || !(p > 0 && p < 100)) continue;
+    if (quantity >= min && (!best || min > best.min)) best = {min, pct: p};
+  }
+  return best;
+}
+
+/** The product's custom.volume_pool key, or null. */
+function poolOf(product) {
+  return product?.pool?.value?.trim() || null;
 }
 
 /** A percent 0-100, or 0 for anything unparsable. */

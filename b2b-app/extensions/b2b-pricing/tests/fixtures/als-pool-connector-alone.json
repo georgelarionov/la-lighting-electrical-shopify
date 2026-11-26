@@ -1,0 +1,43 @@
+{
+  "payload": {
+    "export": "cart-lines-discounts-generate-run",
+    "target": "cart.lines.discounts.generate.run",
+    "input": {
+      "shop": {
+        "groups": null
+      },
+      "cart": {
+        "buyerIdentity": null,
+        "lines": [
+          {
+            "id": "gid://shopify/CartLine/0",
+            "quantity": 12,
+            "cost": {
+              "amountPerQuantity": {
+                "amount": "99.0"
+              }
+            },
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "prices": null,
+              "product": {
+                "tiers": null,
+                "pool": {
+                  "value": "als"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "discount": {
+        "discountClasses": [
+          "PRODUCT"
+        ]
+      }
+    },
+    "output": {
+      "operations": []
+    }
+  }
+}

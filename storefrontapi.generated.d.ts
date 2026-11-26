@@ -1000,6 +1000,7 @@ export type ProductFragment = Pick<
     }
   >;
   seo: Pick<StorefrontAPI.Seo, 'description' | 'title'>;
+  volumeTiers?: StorefrontAPI.Maybe<Pick<StorefrontAPI.Metafield, 'value'>>;
   eyebrow?: StorefrontAPI.Maybe<Pick<StorefrontAPI.Metafield, 'value'>>;
   subtitle?: StorefrontAPI.Maybe<Pick<StorefrontAPI.Metafield, 'value'>>;
   highlights?: StorefrontAPI.Maybe<Pick<StorefrontAPI.Metafield, 'value'>>;
@@ -1248,6 +1249,7 @@ export type ProductQuery = {
         }
       >;
       seo: Pick<StorefrontAPI.Seo, 'description' | 'title'>;
+      volumeTiers?: StorefrontAPI.Maybe<Pick<StorefrontAPI.Metafield, 'value'>>;
       eyebrow?: StorefrontAPI.Maybe<Pick<StorefrontAPI.Metafield, 'value'>>;
       subtitle?: StorefrontAPI.Maybe<Pick<StorefrontAPI.Metafield, 'value'>>;
       highlights?: StorefrontAPI.Maybe<Pick<StorefrontAPI.Metafield, 'value'>>;
@@ -1367,6 +1369,88 @@ export type AlsPartsQueryVariables = StorefrontAPI.Exact<{
 
 export type AlsPartsQuery = {
   als?: StorefrontAPI.Maybe<{
+    variants: {
+      nodes: Array<
+        Pick<StorefrontAPI.ProductVariant, 'id' | 'availableForSale'> & {
+          price: Pick<StorefrontAPI.MoneyV2, 'amount' | 'currencyCode'>;
+          selectedOptions: Array<
+            Pick<StorefrontAPI.SelectedOption, 'name' | 'value'>
+          >;
+        }
+      >;
+    };
+  }>;
+  l?: StorefrontAPI.Maybe<{
+    variants: {
+      nodes: Array<
+        Pick<StorefrontAPI.ProductVariant, 'id' | 'availableForSale'> & {
+          price: Pick<StorefrontAPI.MoneyV2, 'amount' | 'currencyCode'>;
+          selectedOptions: Array<
+            Pick<StorefrontAPI.SelectedOption, 'name' | 'value'>
+          >;
+        }
+      >;
+    };
+  }>;
+  t?: StorefrontAPI.Maybe<{
+    variants: {
+      nodes: Array<
+        Pick<StorefrontAPI.ProductVariant, 'id' | 'availableForSale'> & {
+          price: Pick<StorefrontAPI.MoneyV2, 'amount' | 'currencyCode'>;
+          selectedOptions: Array<
+            Pick<StorefrontAPI.SelectedOption, 'name' | 'value'>
+          >;
+        }
+      >;
+    };
+  }>;
+  x?: StorefrontAPI.Maybe<{
+    variants: {
+      nodes: Array<
+        Pick<StorefrontAPI.ProductVariant, 'id' | 'availableForSale'> & {
+          price: Pick<StorefrontAPI.MoneyV2, 'amount' | 'currencyCode'>;
+          selectedOptions: Array<
+            Pick<StorefrontAPI.SelectedOption, 'name' | 'value'>
+          >;
+        }
+      >;
+    };
+  }>;
+  y?: StorefrontAPI.Maybe<{
+    variants: {
+      nodes: Array<
+        Pick<StorefrontAPI.ProductVariant, 'id' | 'availableForSale'> & {
+          price: Pick<StorefrontAPI.MoneyV2, 'amount' | 'currencyCode'>;
+          selectedOptions: Array<
+            Pick<StorefrontAPI.SelectedOption, 'name' | 'value'>
+          >;
+        }
+      >;
+    };
+  }>;
+};
+
+export type AlsDesignPartFragment = Pick<
+  StorefrontAPI.ProductVariant,
+  'id' | 'availableForSale'
+> & {
+  price: Pick<StorefrontAPI.MoneyV2, 'amount' | 'currencyCode'>;
+  selectedOptions: Array<Pick<StorefrontAPI.SelectedOption, 'name' | 'value'>>;
+};
+
+export type AlsDesignQueryVariables = StorefrontAPI.Exact<{
+  country?: StorefrontAPI.InputMaybe<StorefrontAPI.CountryCode>;
+  language?: StorefrontAPI.InputMaybe<StorefrontAPI.LanguageCode>;
+}>;
+
+export type AlsDesignQuery = {
+  als?: StorefrontAPI.Maybe<{
+    images: {
+      nodes: Array<
+        Pick<StorefrontAPI.Image, 'id' | 'url' | 'altText' | 'width' | 'height'>
+      >;
+    };
+    tiers?: StorefrontAPI.Maybe<Pick<StorefrontAPI.Metafield, 'value'>>;
     variants: {
       nodes: Array<
         Pick<StorefrontAPI.ProductVariant, 'id' | 'availableForSale'> & {
@@ -1703,13 +1787,17 @@ interface GeneratedQueryTypes {
     return: PoliciesQuery;
     variables: PoliciesQueryVariables;
   };
-  '#graphql\n  query Product(\n    $country: CountryCode\n    $handle: String!\n    $language: LanguageCode\n    $selectedOptions: [SelectedOptionInput!]!\n  ) @inContext(country: $country, language: $language) {\n    product(handle: $handle) {\n      ...Product\n    }\n  }\n  #graphql\n  fragment Product on Product {\n    id\n    title\n    productType\n    vendor\n    handle\n    tags\n    descriptionHtml\n    description\n    encodedVariantExistence\n    encodedVariantAvailability\n    images(first: 20) {\n      nodes { id url altText width height }\n    }\n    options {\n      name\n      optionValues {\n        name\n        firstSelectableVariant { ...ProductVariant }\n        swatch { color image { previewImage { url } } }\n      }\n    }\n    selectedOrFirstAvailableVariant(selectedOptions: $selectedOptions, ignoreUnknownOptions: true, caseInsensitiveMatch: true) {\n      ...ProductVariant\n    }\n    adjacentVariants(selectedOptions: $selectedOptions) {\n      ...ProductVariant\n    }\n    seo { description title }\n\n    # ---- Content-manager–editable PDP content (namespace: custom) ----\n    eyebrow: metafield(namespace: "custom", key: "eyebrow") { value }\n    subtitle: metafield(namespace: "custom", key: "subtitle") { value }\n    highlights: metafield(namespace: "custom", key: "highlights") { value }\n    features: metafield(namespace: "custom", key: "features") {\n      references(first: 6) { nodes { ...PdpMetaobject } }\n    }\n    featureCards: metafield(namespace: "custom", key: "feature_cards") {\n      references(first: 6) { nodes { ...PdpMetaobject } }\n    }\n    specs: metafield(namespace: "custom", key: "specs") {\n      references(first: 40) { nodes { ...PdpMetaobject } }\n    }\n    faqs: metafield(namespace: "custom", key: "faqs") {\n      references(first: 20) { nodes { ...PdpMetaobject } }\n    }\n    crossSell: metafield(namespace: "custom", key: "cross_sell") {\n      references(first: 8) {\n        nodes {\n          ... on Product {\n            id\n            title\n            handle\n            featuredImage { url altText }\n            priceRange { minVariantPrice { amount currencyCode } }\n          }\n        }\n      }\n    }\n    downloads: metafield(namespace: "custom", key: "downloads") {\n      references(first: 8) {\n        nodes {\n          ... on GenericFile { id url alt mimeType }\n          ... on MediaImage { id image { url altText } }\n        }\n      }\n    }\n  }\n  fragment PdpMetaobject on Metaobject {\n    id\n    type\n    fields {\n      key\n      value\n      reference {\n        ... on MediaImage { image { url altText } }\n      }\n    }\n  }\n  #graphql\n  fragment ProductVariant on ProductVariant {\n    availableForSale\n    compareAtPrice { amount currencyCode }\n    # Per-group / per-customer B2B prices for this variant, see ~/lib/b2b.tsx.\n    b2bPrices: metafield(namespace: "custom", key: "b2b_prices") { value }\n    id\n    image { __typename id url altText width height }\n    price { amount currencyCode }\n    product { title handle }\n    selectedOptions { name value }\n    sku\n    title\n    unitPrice { amount currencyCode }\n  }\n\n\n': {
+  '#graphql\n  query Product(\n    $country: CountryCode\n    $handle: String!\n    $language: LanguageCode\n    $selectedOptions: [SelectedOptionInput!]!\n  ) @inContext(country: $country, language: $language) {\n    product(handle: $handle) {\n      ...Product\n    }\n  }\n  #graphql\n  fragment Product on Product {\n    id\n    title\n    productType\n    vendor\n    handle\n    tags\n    descriptionHtml\n    description\n    encodedVariantExistence\n    encodedVariantAvailability\n    images(first: 20) {\n      nodes { id url altText width height }\n    }\n    options {\n      name\n      optionValues {\n        name\n        firstSelectableVariant { ...ProductVariant }\n        swatch { color image { previewImage { url } } }\n      }\n    }\n    selectedOrFirstAvailableVariant(selectedOptions: $selectedOptions, ignoreUnknownOptions: true, caseInsensitiveMatch: true) {\n      ...ProductVariant\n    }\n    adjacentVariants(selectedOptions: $selectedOptions) {\n      ...ProductVariant\n    }\n    seo { description title }\n    # Quantity price steps, see ~/lib/bulk.ts (the discount Function reads the same).\n    volumeTiers: metafield(namespace: "custom", key: "volume_tiers") { value }\n\n    # ---- Content-manager–editable PDP content (namespace: custom) ----\n    eyebrow: metafield(namespace: "custom", key: "eyebrow") { value }\n    subtitle: metafield(namespace: "custom", key: "subtitle") { value }\n    highlights: metafield(namespace: "custom", key: "highlights") { value }\n    features: metafield(namespace: "custom", key: "features") {\n      references(first: 6) { nodes { ...PdpMetaobject } }\n    }\n    featureCards: metafield(namespace: "custom", key: "feature_cards") {\n      references(first: 6) { nodes { ...PdpMetaobject } }\n    }\n    specs: metafield(namespace: "custom", key: "specs") {\n      references(first: 40) { nodes { ...PdpMetaobject } }\n    }\n    faqs: metafield(namespace: "custom", key: "faqs") {\n      references(first: 20) { nodes { ...PdpMetaobject } }\n    }\n    crossSell: metafield(namespace: "custom", key: "cross_sell") {\n      references(first: 8) {\n        nodes {\n          ... on Product {\n            id\n            title\n            handle\n            featuredImage { url altText }\n            priceRange { minVariantPrice { amount currencyCode } }\n          }\n        }\n      }\n    }\n    downloads: metafield(namespace: "custom", key: "downloads") {\n      references(first: 8) {\n        nodes {\n          ... on GenericFile { id url alt mimeType }\n          ... on MediaImage { id image { url altText } }\n        }\n      }\n    }\n  }\n  fragment PdpMetaobject on Metaobject {\n    id\n    type\n    fields {\n      key\n      value\n      reference {\n        ... on MediaImage { image { url altText } }\n      }\n    }\n  }\n  #graphql\n  fragment ProductVariant on ProductVariant {\n    availableForSale\n    compareAtPrice { amount currencyCode }\n    # Per-group / per-customer B2B prices for this variant, see ~/lib/b2b.tsx.\n    b2bPrices: metafield(namespace: "custom", key: "b2b_prices") { value }\n    id\n    image { __typename id url altText width height }\n    price { amount currencyCode }\n    product { title handle }\n    selectedOptions { name value }\n    sku\n    title\n    unitPrice { amount currencyCode }\n  }\n\n\n': {
     return: ProductQuery;
     variables: ProductQueryVariables;
   };
   '#graphql\n  fragment AlsPartVariant on ProductVariant {\n    id\n    availableForSale\n    price { amount currencyCode }\n    selectedOptions { name value }\n  }\n  query AlsParts($country: CountryCode, $language: LanguageCode)\n  @inContext(country: $country, language: $language) {\n    als: product(handle: "als-architectural-linear-system") {\n      variants(first: 50) { nodes { ...AlsPartVariant } }\n    }\n    l: product(handle: "l-connector-als-system") {\n      variants(first: 5) { nodes { ...AlsPartVariant } }\n    }\n    t: product(handle: "t-connector-als-system") {\n      variants(first: 5) { nodes { ...AlsPartVariant } }\n    }\n    x: product(handle: "x-connector-als-system") {\n      variants(first: 5) { nodes { ...AlsPartVariant } }\n    }\n    y: product(handle: "y-connector-als-system") {\n      variants(first: 5) { nodes { ...AlsPartVariant } }\n    }\n  }\n': {
     return: AlsPartsQuery;
     variables: AlsPartsQueryVariables;
+  };
+  '#graphql\n  fragment AlsDesignPart on ProductVariant {\n    id\n    availableForSale\n    price { amount currencyCode }\n    selectedOptions { name value }\n  }\n  query AlsDesign($country: CountryCode, $language: LanguageCode)\n  @inContext(country: $country, language: $language) {\n    als: product(handle: "als-architectural-linear-system") {\n      images(first: 30) { nodes { id url altText width height } }\n      tiers: metafield(namespace: "custom", key: "volume_tiers") { value }\n      variants(first: 50) { nodes { ...AlsDesignPart } }\n    }\n    l: product(handle: "l-connector-als-system") {\n      variants(first: 5) { nodes { ...AlsDesignPart } }\n    }\n    t: product(handle: "t-connector-als-system") {\n      variants(first: 5) { nodes { ...AlsDesignPart } }\n    }\n    x: product(handle: "x-connector-als-system") {\n      variants(first: 5) { nodes { ...AlsDesignPart } }\n    }\n    y: product(handle: "y-connector-als-system") {\n      variants(first: 5) { nodes { ...AlsDesignPart } }\n    }\n  }\n': {
+    return: AlsDesignQuery;
+    variables: AlsDesignQueryVariables;
   };
   '#graphql\n  query RegularSearch(\n    $country: CountryCode\n    $endCursor: String\n    $first: Int\n    $language: LanguageCode\n    $last: Int\n    $term: String!\n    $startCursor: String\n  ) @inContext(country: $country, language: $language) {\n    articles: search(\n      query: $term,\n      types: [ARTICLE],\n      first: $first,\n    ) {\n      nodes {\n        ...on Article {\n          ...SearchArticle\n        }\n      }\n    }\n    pages: search(\n      query: $term,\n      types: [PAGE],\n      first: $first,\n    ) {\n      nodes {\n        ...on Page {\n          ...SearchPage\n        }\n      }\n    }\n    products: search(\n      after: $endCursor,\n      before: $startCursor,\n      first: $first,\n      last: $last,\n      query: $term,\n      sortKey: RELEVANCE,\n      types: [PRODUCT],\n      unavailableProducts: HIDE,\n    ) {\n      nodes {\n        ...on Product {\n          ...SearchProduct\n        }\n      }\n      pageInfo {\n        ...PageInfoFragment\n      }\n    }\n  }\n  #graphql\n  fragment SearchProduct on Product {\n    __typename\n    handle\n    id\n    publishedAt\n    title\n    trackingParameters\n    vendor\n    selectedOrFirstAvailableVariant(\n      selectedOptions: []\n      ignoreUnknownOptions: true\n      caseInsensitiveMatch: true\n    ) {\n      id\n      image {\n        url\n        altText\n        width\n        height\n      }\n      price {\n        amount\n        currencyCode\n      }\n      compareAtPrice {\n        amount\n        currencyCode\n      }\n      selectedOptions {\n        name\n        value\n      }\n      product {\n        handle\n        title\n      }\n    }\n  }\n\n  #graphql\n  fragment SearchPage on Page {\n     __typename\n     handle\n    id\n    title\n    trackingParameters\n  }\n\n  #graphql\n  fragment SearchArticle on Article {\n    __typename\n    handle\n    id\n    title\n    trackingParameters\n  }\n\n  #graphql\n  fragment PageInfoFragment on PageInfo {\n    hasNextPage\n    hasPreviousPage\n    startCursor\n    endCursor\n  }\n\n': {
     return: RegularSearchQuery;

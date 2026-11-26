@@ -54,6 +54,8 @@ import {
   Tag,
   sizePrices,
 } from '~/components/als/AlsBlocks';
+import {FtcProduct} from '~/components/ftc/FtcProduct';
+import {FTC_COPY, FTC_HANDLE} from '~/lib/ftc';
 // hero + serviceImg back the two globally-shared marketing blocks (final CTA
 // background, lighting-design section). Per-product imagery now comes from
 // Shopify media/metafields, so the other mockup imports are gone.
@@ -63,13 +65,17 @@ import serviceImg from '~/assets/mp/catalog-service.jpg?url';
 export const meta: Route.MetaFunction = ({data, location}) => {
   // ponytail: canonical is now handled inside seo() via url — dropped the raw
   // {rel:'canonical'} descriptor (which was also malformed: rel/href without tagName).
+  const ftc = data?.product.handle === FTC_HANDLE;
   return seo({
     // The merchant-authored SEO title wins; it is written for the SERP
     // (marketing/.../reports/demand.md §3) and already fits in 60 chars.
-    title:
-      data?.product.seo?.title ||
-      `${data?.product.title ?? 'Product'} | ${COMPANY_NAME}`,
-    description: data?.product.seo?.description ?? '',
+    title: ftc
+      ? FTC_COPY.seoTitle
+      : data?.product.seo?.title ||
+        `${data?.product.title ?? 'Product'} | ${COMPANY_NAME}`,
+    description: ftc
+      ? FTC_COPY.seoDescription
+      : (data?.product.seo?.description ?? ''),
     url: location.pathname,
     type: 'product',
   });
@@ -96,17 +102,26 @@ export async function loader(args: Route.LoaderArgs) {
       ]
     : getSelectedProductOptions(request);
 
-  const [{product}, parts] = await Promise.all([
+  const isFtc = handle === FTC_HANDLE;
+  const [{product}, parts, cart] = await Promise.all([
     context.storefront.query(PRODUCT_QUERY, {
       variables: {handle, selectedOptions},
     }),
     isAls ? context.storefront.query(ALS_PARTS_QUERY) : null,
+    // ECO counts units already in the cart toward the bulk tier (one line per
+    // variant). Re-read after every cart action, like the root loader.
+    isFtc ? context.cart.get() : null,
   ]);
 
   if (!product?.id) throw new Response(null, {status: 404});
   redirectIfHandleIsLocalized(request, {handle, data: product});
+  const inCart: Record<string, number> = {};
+  for (const l of cart?.lines?.nodes ?? []) {
+    inCart[l.merchandise.id] = (inCart[l.merchandise.id] ?? 0) + l.quantity;
+  }
   return {
     product,
+    ftc: isFtc ? {inCart} : null,
     content: buildContent(product),
     als: parts
       ? {
@@ -244,7 +259,12 @@ const ICONS: Record<string, typeof Bolt> = {
 // Prices render from the selected Shopify variant (variant currency) — see money() in the component.
 
 /* ============================ component ============================ */
-export default function ProductPage() {
+export default function ProductRoute() {
+  const {ftc, product} = useLoaderData<typeof loader>();
+  return ftc ? <FtcProduct product={product} inCart={ftc.inCart} /> : <ProductPage />;
+}
+
+function ProductPage() {
   const {product, content, als} = useLoaderData<typeof loader>();
   const {open} = useAside();
   const navigate = useNavigate();
@@ -1306,6 +1326,8 @@ const PRODUCT_FRAGMENT = `#graphql
       ...ProductVariant
     }
     seo { description title }
+    # Quantity price steps, see ~/lib/bulk.ts (the discount Function reads the same).
+    volumeTiers: metafield(namespace: "custom", key: "volume_tiers") { value }
 
     # ---- Content-manager–editable PDP content (namespace: custom) ----
     eyebrow: metafield(namespace: "custom", key: "eyebrow") { value }

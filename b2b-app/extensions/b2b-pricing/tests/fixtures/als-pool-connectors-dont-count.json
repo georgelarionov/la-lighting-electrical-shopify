@@ -1,0 +1,85 @@
+{
+  "payload": {
+    "export": "cart-lines-discounts-generate-run",
+    "target": "cart.lines.discounts.generate.run",
+    "input": {
+      "shop": {
+        "groups": null
+      },
+      "cart": {
+        "buyerIdentity": null,
+        "lines": [
+          {
+            "id": "gid://shopify/CartLine/0",
+            "quantity": 4,
+            "cost": {
+              "amountPerQuantity": {
+                "amount": "399.0"
+              }
+            },
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "prices": null,
+              "product": {
+                "tiers": {
+                  "jsonValue": [
+                    {
+                      "min": 6,
+                      "pct": 2
+                    },
+                    {
+                      "min": 10,
+                      "pct": 3
+                    },
+                    {
+                      "min": 16,
+                      "pct": 4
+                    },
+                    {
+                      "min": 20,
+                      "pct": 5
+                    },
+                    {
+                      "min": 30,
+                      "pct": 6
+                    }
+                  ]
+                },
+                "pool": {
+                  "value": "als"
+                }
+              }
+            }
+          },
+          {
+            "id": "gid://shopify/CartLine/1",
+            "quantity": 4,
+            "cost": {
+              "amountPerQuantity": {
+                "amount": "99.0"
+              }
+            },
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "prices": null,
+              "product": {
+                "tiers": null,
+                "pool": {
+                  "value": "als"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "discount": {
+        "discountClasses": [
+          "PRODUCT"
+        ]
+      }
+    },
+    "output": {
+      "operations": []
+    }
+  }
+}

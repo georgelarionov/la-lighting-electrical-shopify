@@ -98,18 +98,44 @@ export type ShapeSize = {
 };
 export type Shape = {id: string; name: string; sizes: ShapeSize[]};
 
-const h = (x: number, y: number, len: number): Seg => ({x1: x, y1: y, x2: x + len, y2: y});
-const v = (x: number, y: number, len: number): Seg => ({x1: x, y1: y, x2: x, y2: y + len});
+/**
+ * A straight run in the fewest sections, longest first: 10 → 8 + 2,
+ * 20 → 8 + 8 + 4 (owner 2026-11-19: fewest joints, fewest units). Greedy is
+ * optimal for 8/4/2. Sections in a run join with the coupler in the box, so a
+ * joint is not a part. Odd feet can't be built and are rounded down.
+ */
+export function split(ft: number): number[] {
+  const out: number[] = [];
+  for (const s of [...SIZES].reverse().map((z) => FEET[z])) {
+    while (ft >= s) {
+      out.push(s);
+      ft -= s;
+    }
+  }
+  return out;
+}
 
-const line = (a: number): ShapeSize => ({label: `${a} ft`, segs: [h(0, 0, a)], nodes: []});
+/** Sections for one straight run from (x, y), east if `across`, else south. */
+export const run = (x: number, y: number, len: number, across: boolean): Seg[] => {
+  let at = 0;
+  return split(len).map((s) => {
+    const g = across ? {x1: x + at, y1: y, x2: x + at + s, y2: y} : {x1: x, y1: y + at, x2: x, y2: y + at + s};
+    at += s;
+    return g;
+  });
+};
+const h = (x: number, y: number, len: number) => run(x, y, len, true);
+const v = (x: number, y: number, len: number) => run(x, y, len, false);
+
+const line = (a: number): ShapeSize => ({label: `${a} ft`, segs: h(0, 0, a), nodes: []});
 const ell = (a: number, b: number): ShapeSize => ({
   label: `about ${a} × ${b} ft`,
-  segs: [h(0, 0, a), v(0, 0, b)],
+  segs: [...h(0, 0, a), ...v(0, 0, b)],
   nodes: [{x: 0, y: 0, type: 'L'}],
 });
 const rect = (a: number, b: number): ShapeSize => ({
   label: `about ${a} × ${b} ft`,
-  segs: [h(0, 0, a), h(0, b, a), v(0, 0, b), v(a, 0, b)],
+  segs: [...h(0, 0, a), ...h(0, b, a), ...v(0, 0, b), ...v(a, 0, b)],
   nodes: [
     {x: 0, y: 0, type: 'L'},
     {x: a, y: 0, type: 'L'},
@@ -117,20 +143,49 @@ const rect = (a: number, b: number): ShapeSize => ({
     {x: a, y: b, type: 'L'},
   ],
 });
-const tee = (a: number): ShapeSize => ({
-  label: `about ${2 * a} × ${a} ft`,
-  segs: [h(0, 0, a), h(a, 0, a), v(a, 0, a)],
-  nodes: [{x: a, y: 0, type: 'T'}],
+/** `w` = the whole bar (two arms of w / 2), `d` = the stem. */
+const tee = (w: number, d: number): ShapeSize => ({
+  label: `about ${w} × ${d} ft`,
+  segs: [...h(0, 0, w / 2), ...h(w / 2, 0, w / 2), ...v(w / 2, 0, d)],
+  nodes: [{x: w / 2, y: 0, type: 'T'}],
 });
 
-// Y is left out until the spec sheet names its angle (creative Q6); straight
-// runs past 8 ft until we know how two sections join end to end (Q4).
+// Y is left out until the spec sheet names its angle (creative Q6).
 export const SHAPES: Shape[] = [
   {id: 'rectangle', name: 'Rectangle', sizes: [rect(8, 4), rect(4, 4), rect(8, 8), rect(4, 2)]},
   {id: 'l', name: 'L-shape', sizes: [ell(8, 4), ell(4, 4), ell(8, 8)]},
-  {id: 't', name: 'T-shape', sizes: [tee(4), tee(8)]},
+  {id: 't', name: 'T-shape', sizes: [tee(8, 4), tee(16, 8)]},
   {id: 'line', name: 'Line', sizes: [line(8), line(4), line(2)]},
 ];
+
+/* ------------------------- configurator: any length ------------------------- */
+/** Longest side the configurator sells straight to the cart; longer → quote. */
+export const MAX_RUN = 24;
+export type Side = {label: string; min: number; step: number; arms?: boolean};
+/**
+ * The /design configurator builds every shape from its side lengths, 2 ft
+ * steps (owner 2026-11-19). The T's bar is two arms, so it steps by 4.
+ * The SHAPES presets above stay for the PDP's "Build a shape".
+ */
+export const BUILDERS: Record<string, {sides: Side[]; def: number[]; make: (a: number, b: number) => ShapeSize}> = {
+  rectangle: {sides: [{label: 'Length', min: 2, step: 2}, {label: 'Width', min: 2, step: 2}], def: [8, 4], make: rect},
+  l: {sides: [{label: 'Length', min: 2, step: 2}, {label: 'Width', min: 2, step: 2}], def: [8, 4], make: ell},
+  t: {sides: [{label: 'Width', min: 4, step: 4, arms: true}, {label: 'Depth', min: 2, step: 2}], def: [8, 4], make: tee},
+  line: {sides: [{label: 'Length', min: 2, step: 2}], def: [8], make: (a) => line(a)},
+};
+export function clampSide(ft: number, s: Side) {
+  const n = Math.round(ft / s.step) * s.step;
+  return Math.min(MAX_RUN - (MAX_RUN % s.step), Math.max(s.min, Number.isFinite(n) ? n : s.min));
+}
+
+/** Straight joints (section to section, coupler in the box): shared ends that aren't connectors. */
+export function jointsOf(s: ShapeSize) {
+  const ends = new Map<string, number>();
+  for (const g of s.segs) {
+    for (const k of [`${g.x1},${g.y1}`, `${g.x2},${g.y2}`]) ends.set(k, (ends.get(k) ?? 0) + 1);
+  }
+  return [...ends].filter(([k, n]) => n > 1 && !s.nodes.some((d) => `${d.x},${d.y}` === k)).length;
+}
 
 export type Part =
   | {kind: 'section'; size: Size; qty: number}
@@ -152,14 +207,18 @@ export function partsOf(s: ShapeSize): Part[] {
 }
 
 /* ---------------------------- volume tiers (C09) ---------------------------- */
-// [MOCK] numbers are a Warehouse-Lighting-style placeholder until the owner
-// gives real tiers and lale-profit checks margin. Real discount = 3 Shopify
-// automatic discounts (min qty) created at release — no code.
+// Owner 2026-11-19: same steps as FTC (app/lib/ftc.ts FTC_MOCK_TIERS). Live
+// source is the ALS product's custom.volume_tiers; the discount Function pools
+// every product with custom.volume_pool = "als" (sections count, connectors
+// ride along). This copy is the preview fallback for pages that don't read
+// the metafield.
 export const TIERS = SHOW_MOCKS
   ? [
-      {min: 3, pct: 5},
-      {min: 10, pct: 10},
-      {min: 15, pct: 12},
+      {min: 6, pct: 2},
+      {min: 10, pct: 3},
+      {min: 16, pct: 4},
+      {min: 20, pct: 5},
+      {min: 30, pct: 6},
     ]
   : [];
 export function tierFor(qty: number) {
@@ -202,7 +261,7 @@ export const FAQS = [
   {
     question: 'How do sections connect?',
     answer:
-      'With L, T, X and Y connectors, $99 each, sold separately. Pick a layout in Build a shape to see which ones you need. Planning a straight run longer than 8 ft? Call us before you order.',
+      'Corners and branches take L, T, X and Y connectors, $99 each, sold separately. Pick a layout in Build a shape to see which ones you need. Sections join end to end with the coupler in the box, so a longer straight run needs no extra parts.',
   },
   {
     question: 'How fast will it ship?',
@@ -222,7 +281,7 @@ export const FAQS = [
     ? {
         question: 'Do you have volume pricing?',
         answer:
-          'Yes. 3+ sections: 5% off. 10+: 10% off. 15+: 12% off. Mix any lengths. Need 20+? Ask for project pricing.',
+          'Yes. 6+ sections: 2% off. 10+: 3%. 16+: 4%. 20+: 5%. 30+: 6%. Mix any lengths and colors; connectors get the same rate. Applied automatically in the cart.',
       }
     : {
         question: 'Do you have volume pricing?',

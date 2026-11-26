@@ -19,6 +19,7 @@
         "lines": [
           {
             "id": "gid://shopify/CartLine/0",
+            "quantity": 1,
             "cost": {
               "amountPerQuantity": {
                 "amount": "45.00"
@@ -26,11 +27,16 @@
             },
             "merchandise": {
               "__typename": "ProductVariant",
-              "prices": null
+              "prices": null,
+              "product": {
+                "tiers": null,
+                "pool": null
+              }
             }
           },
           {
             "id": "gid://shopify/CartLine/1",
+            "quantity": 1,
             "cost": {
               "amountPerQuantity": {
                 "amount": "80.00"
@@ -38,7 +44,11 @@
             },
             "merchandise": {
               "__typename": "ProductVariant",
-              "prices": null
+              "prices": null,
+              "product": {
+                "tiers": null,
+                "pool": null
+              }
             }
           }
         ]

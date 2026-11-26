@@ -23,6 +23,7 @@
         "lines": [
           {
             "id": "gid://shopify/CartLine/0",
+            "quantity": 1,
             "cost": {
               "amountPerQuantity": {
                 "amount": "45.00"
@@ -35,6 +36,10 @@
                   "contractor": 30,
                   "9588593000471": "11.5"
                 }
+              },
+              "product": {
+                "tiers": null,
+                "pool": null
               }
             }
           }

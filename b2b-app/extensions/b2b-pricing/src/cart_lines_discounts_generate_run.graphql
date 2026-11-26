@@ -23,6 +23,8 @@ query CartInput {
     }
     lines {
       id
+      # Bulk tiers: reached by one line's quantity, or by a pool's (below).
+      quantity
       cost {
         amountPerQuantity {
           amount
@@ -36,6 +38,19 @@ query CartInput {
           # customer ID. Beats both percents.
           prices: metafield(namespace: "custom", key: "b2b_prices") {
             jsonValue
+          }
+          product {
+            # [{"min": 6, "pct": 2}, …] — quantity price steps, see
+            # app/lib/bulk.ts in the storefront.
+            tiers: metafield(namespace: "custom", key: "volume_tiers") {
+              jsonValue
+            }
+            # Lines whose products share a pool (ALS: "als" on the sections and
+            # the L/T/X/Y connectors) reach a tier together: products with
+            # tiers count, the rest get the rate without counting.
+            pool: metafield(namespace: "custom", key: "volume_pool") {
+              value
+            }
           }
         }
       }

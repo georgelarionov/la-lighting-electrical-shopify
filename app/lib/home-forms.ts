@@ -55,6 +55,8 @@ export function validateQuote(formData: FormData): {
       quantity: string;
       path: string;
       kind: 'install' | 'pricing';
+      /** e.g. a configured layout's parts list and estimate. */
+      details: string;
     };
   };
 } {
@@ -71,6 +73,8 @@ export function validateQuote(formData: FormData): {
         variant: str(formData.get('productVariant')),
         quantity: str(formData.get('productQuantity')) || '1',
         path: str(formData.get('productPath')),
+        // Client-built summary; capped so a crafted post can't flood the CRM.
+        details: str(formData.get('productDetails')).slice(0, 2000),
         kind:
           formData.get('kind') === 'pricing'
             ? ('pricing' as const)
@@ -132,6 +136,7 @@ export function describeQuoteLead(
       `${kind === 'pricing' ? 'Pricing request' : 'Install request'} — ${title}${variant ? ` (${variant})` : ''} × ${quantity}`,
     );
     if (path) lines.push(`Product: ${path}`);
+    if (values.product.details) lines.push(values.product.details);
   }
   if (values.address) lines.push(`Job site: ${values.address}`);
   if (values.message) lines.push(values.message);

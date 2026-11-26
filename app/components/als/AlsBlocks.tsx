@@ -48,7 +48,7 @@ export function sectionVariant(
       opt(v, 'Color Temperature') === cct,
   );
 }
-function connectorVariant(parts: AlsParts, type: ConnectorType, finish: string) {
+export function connectorVariant(parts: AlsParts, type: ConnectorType, finish: string) {
   return parts.connectors[type]?.find((v) =>
     v.selectedOptions.some((o) => o.value === finish),
   );
@@ -83,6 +83,26 @@ export function Mock({children, className}: {children: React.ReactNode; classNam
     </div>
   );
 }
+
+/** − value + ; a missing handler disables that side. */
+export function Stepper({value, labels, less, more}: {value: string; labels: [string, string]; less?: () => void; more?: () => void}) {
+  return (
+    <div className="flex h-11 shrink-0 items-center rounded-full border border-[#d2d2d7]">
+      <button type="button" aria-label={labels[0]} disabled={!less} onClick={less} className="press grid h-11 w-11 place-items-center rounded-full text-ink disabled:text-ink-subtle/40">
+        <Minus className="h-4 w-4" />
+      </button>
+      <span className="tnum min-w-[52px] text-center text-[16px] font-semibold" aria-live="polite">
+        {value}
+      </span>
+      <button type="button" aria-label={labels[1]} disabled={!more} onClick={more} className="press grid h-11 w-11 place-items-center rounded-full text-ink disabled:text-ink-subtle/40">
+        <Plus className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+const Plus = ({className}: {className?: string}) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className={className} aria-hidden><path d="M12 5v14M5 12h14" /></svg>;
+const Minus = ({className}: {className?: string}) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className={className} aria-hidden><path d="M5 12h14" /></svg>;
 
 export function Tag({children, dark}: {children: React.ReactNode; dark?: boolean}) {
   return (
@@ -171,6 +191,9 @@ export function ShapeDiagram({
   const isNode = (x: number, y: number) => shape.nodes.some((n) => n.x === x && n.y === y);
   const white = finish === 'White';
   const trim = NODE / 2 + 2;
+  // A straight joint (two sections end to end) reads as a hairline gap.
+  const ends = (x: number, y: number) => shape.segs.filter((g) => (g.x1 === x && g.y1 === y) || (g.x2 === x && g.y2 === y)).length;
+  const trimAt = (x: number, y: number) => (isNode(x, y) ? trim : ends(x, y) > 1 ? 1 : 0);
   const parts = partsOf(shape);
   const desc = `${name} layout: ${parts
     .map((p) => (p.kind === 'section' ? `${p.qty} × ${p.size} section` : `${p.qty} × ${p.type} connector`))
@@ -183,8 +206,8 @@ export function ShapeDiagram({
         const horiz = g.y1 === g.y2;
         const a = horiz ? Math.min(g.x1, g.x2) : Math.min(g.y1, g.y2);
         const b = horiz ? Math.max(g.x1, g.x2) : Math.max(g.y1, g.y2);
-        const startTrim = isNode(horiz ? a : g.x1, horiz ? g.y1 : a) ? trim : 0;
-        const endTrim = isNode(horiz ? b : g.x1, horiz ? g.y1 : b) ? trim : 0;
+        const startTrim = trimAt(horiz ? a : g.x1, horiz ? g.y1 : a);
+        const endTrim = trimAt(horiz ? b : g.x1, horiz ? g.y1 : b);
         const len = (b - a) * S - startTrim - endTrim;
         const x = horiz ? px(a) + startTrim : px(g.x1) - T_BAR / 2;
         const y = horiz ? py(g.y1) - T_BAR / 2 : py(a) + startTrim;

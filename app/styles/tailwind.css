@@ -186,6 +186,13 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-ring;
   }
+
+  /* Tailwind v4's preflight leaves buttons on the arrow cursor; anything
+     clickable gets the hand, site-wide. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
 }
 
 @layer components {
@@ -584,6 +591,14 @@
 .ring-pulse {
   animation: ringPulse 1600ms var(--ease-out) infinite;
 }
+/* ECO PDP simulator: a hotspot fact settles in from a slight blur. */
+@keyframes spotIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+    filter: blur(4px);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .fade-up {
     opacity: 1 !important;
@@ -621,5 +636,127 @@
   }
   .legal-prose a:hover {
     text-decoration: underline;
+  }
+}
+
+@layer base {
+  /* ECO PDP buy bar (app/components/ftc): lift the Zoho chat bubble so it
+     never covers the bar's Add button. Layered !important beats Zoho's. */
+  html[data-buybar] #zsiq_float {
+    bottom: 84px !important;
+    transition: bottom 200ms var(--ease-out);
+  }
+  /* Phones: no "Hey there!" greeting card next to the bubble — it lands on
+     the page's own controls (ALS configurator Next/Back). Chat still opens. */
+  @media (max-width: 1023px) {
+    html[data-buybar] #zs-fl-tip {
+      display: none !important;
+    }
+  }
+}
+
+@layer components {
+  /* ECO PDP (owner 2026-11-13: no yellow). Deep blue-to-steel band for the
+     last-units offer. */
+  .ftc-deep {
+    background:
+      radial-gradient(80% 120% at 0% 0%, #4f78ec 0%, rgb(79 120 236 / 0) 60%),
+      radial-gradient(70% 90% at 100% 100%, #8a98b5 0%, rgb(138 152 181 / 0) 70%),
+      linear-gradient(135deg, #18348f 0%, #2848b8 45%, #46597f 100%);
+  }
+  /* Thin Apple-style slider: blue fill to the thumb (--v), white thumb. */
+  .ftc-range {
+    appearance: none;
+    /* 24px hit area, 4px drawn track */
+    height: 24px;
+    background: linear-gradient(to right, var(--primary) var(--v, 50%), rgb(0 0 0 / 0.14) var(--v, 50%))
+      center / 100% 4px no-repeat;
+    border-radius: 9999px;
+    cursor: pointer;
+  }
+  .ftc-range::-webkit-slider-thumb {
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.3), 0 0 0 0.5px rgb(0 0 0 / 0.12);
+  }
+  .ftc-range::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.3), 0 0 0 0.5px rgb(0 0 0 / 0.12);
+  }
+  .ftc-range:focus-visible {
+    outline: 2px solid var(--primary-focus);
+    outline-offset: 6px;
+  }
+  /* ALS stage: vertical up/down light balance on the dark stage, top = up. */
+  .als-vrange {
+    appearance: none;
+    writing-mode: vertical-lr;
+    direction: rtl;
+    width: 24px;
+    background: linear-gradient(rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.35)) center / 3px 100% no-repeat;
+    border-radius: 9999px;
+    cursor: pointer;
+  }
+  .als-vrange::-webkit-slider-thumb {
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
+  }
+  .als-vrange::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
+  }
+  .als-vrange:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 4px;
+  }
+}
+
+/* ALS configurator stage (app/components/als/AlsStage.tsx): the layout fades
+   in on a change; on first load the light comes up once. */
+@keyframes als-swap {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+@keyframes als-power {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes als-core-on {
+  from {
+    fill: #3a3c40;
+  }
+}
+.als-swap {
+  animation: als-swap 480ms var(--ease-out);
+}
+.als-intro .als-glow {
+  animation: als-power 1.6s cubic-bezier(0.4, 0, 0.2, 1) 0.4s both;
+}
+.als-intro .als-core {
+  animation: als-core-on 1.2s cubic-bezier(0.4, 0, 0.2, 1) 0.4s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .als-swap,
+  .als-intro .als-glow,
+  .als-intro .als-core {
+    animation: none;
   }
 }
