@@ -30,6 +30,8 @@ export type QuoteContext = {
   /** What exactly is being quoted (e.g. a configured layout's parts and
    *  estimate), shown in the drawer and sent with the lead. */
   details?: string;
+  /** Prefill the form when we already know who is asking (e.g. /visualizer). */
+  contact?: {name: string; email: string; phone: string};
 };
 
 type AsideContextValue = {

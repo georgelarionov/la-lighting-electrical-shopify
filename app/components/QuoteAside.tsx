@@ -96,9 +96,9 @@ export function QuoteAside() {
               within one business day.
             </p>
           )}
-          <QField id="qd-name" name="name" label="Full name" placeholder="Jane Smith" error={errors?.name} />
-          <QField id="qd-email" name="email" type="email" label="Email" placeholder="jane@company.com" error={errors?.email} />
-          <QField id="qd-phone" name="phone" type="tel" label="Phone (optional)" placeholder={CONTACT.phoneDisplay} error={errors?.phone} />
+          <QField id="qd-name" name="name" label="Full name" placeholder="Jane Smith" defaultValue={quoteContext?.contact?.name} error={errors?.name} />
+          <QField id="qd-email" name="email" type="email" label="Email" placeholder="jane@company.com" defaultValue={quoteContext?.contact?.email} error={errors?.email} />
+          <QField id="qd-phone" name="phone" type="tel" label="Phone (optional)" placeholder={CONTACT.phoneDisplay} defaultValue={quoteContext?.contact?.phone} error={errors?.phone} />
           {install ? (
             <QField
               id="qd-address"
@@ -274,6 +274,7 @@ function QField({
   label,
   type = 'text',
   placeholder,
+  defaultValue,
   error,
 }: {
   id: string;
@@ -281,6 +282,7 @@ function QField({
   label: string;
   type?: string;
   placeholder?: string;
+  defaultValue?: string;
   error?: string;
 }) {
   return (
@@ -293,6 +295,7 @@ function QField({
         name={name}
         type={type}
         placeholder={placeholder}
+        defaultValue={defaultValue}
         aria-invalid={Boolean(error)}
         className="h-11 rounded-[2px] type-body"
       />

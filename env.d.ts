@@ -19,5 +19,7 @@ declare global {
     ZOHO_LEAD_OWNER_ID: string;
     /** Optional Lead_Source value — must already exist in the Zoho picklist. */
     ZOHO_LEAD_SOURCE: string;
+    /** OpenAI key for /visualizer (room check + render) — see app/routes/api.visualize.tsx. */
+    OPENAI_API_KEY: string;
   }
 }

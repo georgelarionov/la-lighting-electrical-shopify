@@ -166,6 +166,7 @@ export const FOOTER_SERVICES: ReadonlyArray<{label: string; to: string}> = [
   {label: 'Licensed installation', to: '/services/installation'},
   {label: 'Electrical work', to: '/services/electrical'},
   {label: 'Lighting calculator', to: '/lighting-calculator'},
+  {label: 'See it in your space', to: '/visualizer'},
   {label: 'All services', to: '/services'},
 ];
 

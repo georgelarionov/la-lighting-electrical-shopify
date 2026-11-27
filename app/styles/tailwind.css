@@ -760,3 +760,27 @@
     animation: none;
   }
 }
+
+/* /visualizer render loader: a soft band of light sweeps across the photo. */
+@keyframes viz-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+.viz-sweep {
+  background: linear-gradient(
+    100deg,
+    transparent 35%,
+    rgb(255 255 255 / 0.13) 50%,
+    transparent 65%
+  );
+  animation: viz-sweep 2.6s var(--ease-out) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .viz-sweep {
+    display: none;
+  }
+}

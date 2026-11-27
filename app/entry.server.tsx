@@ -43,6 +43,9 @@ export default async function handleRequest(
     // into its defaults, so nothing existing is dropped. default-src covers the
     // widget's script/img/font loads; connect-src covers its XHR + websocket.
     defaultSrc: ZOHO_HOSTS,
+    // Setting img-src stops the default-src fallback, so restate it, plus
+    // blob: for the /visualizer upload preview and the rendered image.
+    imgSrc: ["'self'", 'https://cdn.shopify.com', 'https://shopify.com', 'blob:', 'data:', ...ZOHO_HOSTS],
     styleSrc: ['https://*.zohostatic.com', 'https://*.zohocdn.com'],
     connectSrc: [
       ...ZOHO_HOSTS,
