@@ -57,9 +57,8 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
     ) : undefined,
   }));
 
-  // Services lead with the two the business actually sells first — the free
-  // plan and the turnkey install — rather than with a category list, because
-  // those are the two things a visitor is deciding between.
+  // Services lead with the free lighting plan (the magnet) and the two biggest
+  // electrical jobs (panel upgrade, EV charger) — owner's pick, 2026-12.
   const serviceItems = SERVICES.map((s) => ({
     key: s.id,
     title: s.name,
@@ -75,14 +74,13 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
       />
     ),
   }));
-  const FEATURED_SERVICES = ['lighting-design', 'installation', 'electrical'];
+  const FEATURED_SERVICES = ['lighting-design', 'panel-upgrades', 'ev-charger-installation'];
   const serviceFeatured = FEATURED_SERVICES.map((id) =>
     serviceItems.find((s) => s.key === id),
   ).filter((s): s is (typeof serviceItems)[number] => Boolean(s));
-  // Titles only in the secondary list. The eight space/system services carry
-  // full sentences in the catalog, and repeating them here made the Services
-  // panel twice the height of the Catalog one for no extra information — the
-  // names ("Museum Track Lighting") already say what they are.
+  // Titles only in the secondary list: repeating every blurb made the Services
+  // panel twice the height of the Catalog one, and the names ("Ceiling Fan
+  // Installation") already say what they are.
   const serviceRest = serviceItems
     .filter((s) => !FEATURED_SERVICES.includes(s.key))
     .map((s) => ({...s, blurb: ''}));
@@ -143,10 +141,11 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
                       key={item.to}
                       label={item.label}
                       href={item.to}
-                      featuredHeading="How we work"
+                      featuredHeading="Most requested"
                       featured={serviceFeatured}
-                      restHeading="By space & system"
+                      restHeading="All services"
                       rest={serviceRest}
+                      wideRest
                       footerLabel="See all services"
                       footerHref="/services"
                       aside={
@@ -167,7 +166,14 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
                 return (
                   <NavigationMenu.Item key={item.to}>
                     <NavigationMenu.Link asChild>
-                      <HeaderNavLink to={item.to}>{item.label}</HeaderNavLink>
+                      <HeaderNavLink to={item.to} className="inline-flex items-center">
+                        {item.label}
+                        {item.badge ? (
+                          <span className="ml-1.5 rounded-[3px] bg-primary/10 px-1.5 py-px text-[10px] font-semibold uppercase tracking-[0.06em] text-primary">
+                            {item.badge}
+                          </span>
+                        ) : null}
+                      </HeaderNavLink>
                     </NavigationMenu.Link>
                   </NavigationMenu.Item>
                 );

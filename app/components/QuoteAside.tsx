@@ -27,6 +27,7 @@ export function QuoteAside() {
   const {quoteContext} = useAside();
   const forProduct = Boolean(quoteContext);
   const pricing = quoteContext?.kind === 'pricing';
+  const service = quoteContext?.kind === 'service';
   const install = forProduct && !pricing;
   const fetcher = useFetcher<HomeActionData>();
   const data = fetcher.data;
@@ -39,7 +40,7 @@ export function QuoteAside() {
   return (
     <Aside
       type="quote"
-      heading={install ? 'Request an install quote' : quoteContext?.details ? 'Get a quote' : pricing ? 'Request pricing' : 'Request a free quote'}
+      heading={service ? 'Request a free estimate' : install ? 'Request an install quote' : quoteContext?.details ? 'Get a quote' : pricing ? 'Request pricing' : 'Request a free quote'}
     >
       {data?.ok ? (
         <div className="flex h-full flex-col items-center justify-center py-10 text-center">
@@ -64,20 +65,22 @@ export function QuoteAside() {
               <input type="hidden" name="productVariant" value={quoteContext.variantTitle ?? ''} />
               <input type="hidden" name="productQuantity" value={String(quoteContext.quantity)} />
               <input type="hidden" name="productPath" value={quoteContext.path} />
-              <input type="hidden" name="kind" value={pricing ? 'pricing' : 'install'} />
+              <input type="hidden" name="kind" value={quoteContext.kind ?? 'install'} />
               <input type="hidden" name="productDetails" value={quoteContext.details ?? ''} />
               <div className="rounded-[2px] border border-hairline bg-parchment p-4">
                 <p className="type-fine font-semibold uppercase tracking-[0.14em] text-ink-subtle">
-                  {pricing ? 'Pricing for' : 'Installing'}
+                  {pricing ? 'Pricing for' : service ? 'Estimate for' : 'Installing'}
                 </p>
                 <p className="type-body-strong mt-1.5 text-ink">
                   {quoteContext.productTitle}
                 </p>
-                <p className="type-caption mt-0.5 text-ink-muted">
-                  {[quoteContext.variantTitle, `Qty ${quoteContext.quantity}`]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
+                {service ? null : (
+                  <p className="type-caption mt-0.5 text-ink-muted">
+                    {[quoteContext.variantTitle, `Qty ${quoteContext.quantity}`]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                )}
                 {quoteContext.details ? (
                   <p className="type-caption mt-2 whitespace-pre-line text-ink-muted">{quoteContext.details}</p>
                 ) : null}
@@ -85,6 +88,8 @@ export function QuoteAside() {
               <p className="type-caption text-ink-muted">
                 {quoteContext.details
                   ? "Your layout and parts list come with this request. We'll email you a quote, usually within one business day."
+                  : service
+                  ? "Tell us about the job and where it is. We'll come back with a written estimate — usually within one business day."
                   : pricing
                   ? "Tell us what you need. We'll email you a price for the whole order."
                   : 'Install is priced per site, so we need to see the space. Send your details and we come back with a fixed price — usually within one business day.'}
@@ -129,6 +134,8 @@ export function QuoteAside() {
                 forProduct
                   ? quoteContext?.details
                     ? 'Ceiling height, timeline, changes to the layout…'
+                    : service
+                    ? 'What’s the job? Appliance, panel size, symptoms, timeline…'
                     : pricing
                     ? 'e.g. 6 × 4 ft sections, 4 × L connectors, or the room size'
                     : 'Ceiling height, access, timeline…'
@@ -182,7 +189,9 @@ export function QuoteAside() {
           >
             {submitting
               ? 'Sending…'
-              : install
+              : service
+                ? 'Request estimate'
+                : install
                 ? 'Request install quote'
                 : 'Request a quote'}
           </Button>

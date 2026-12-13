@@ -646,6 +646,10 @@
     bottom: 84px !important;
     transition: bottom 200ms var(--ease-out);
   }
+  /* The chat bubble moves into the visualizer pill's spot — pill steps aside. */
+  html[data-buybar] .viz-pill {
+    display: none;
+  }
   /* Phones: no "Hey there!" greeting card next to the bubble — it lands on
      the page's own controls (ALS configurator Next/Back). Chat still opens. */
   @media (max-width: 1023px) {

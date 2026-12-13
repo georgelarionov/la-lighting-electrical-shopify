@@ -1,4 +1,4 @@
-import {useAside} from '~/components/Aside';
+import {useAside, type QuoteContext} from '~/components/Aside';
 
 /**
  * Opens the global "Request a quote" drawer. Renders a bare <button> so the
@@ -10,11 +10,14 @@ export function QuoteButton({
   children,
   onBefore,
   ariaLabel,
+  context,
 }: {
   className?: string;
   children: React.ReactNode;
   onBefore?: () => void;
   ariaLabel?: string;
+  /** What the quote is about — see `QuoteContext`. */
+  context?: QuoteContext;
 }) {
   const {open} = useAside();
   return (
@@ -24,7 +27,7 @@ export function QuoteButton({
       className={className}
       onClick={() => {
         onBefore?.();
-        open('quote');
+        open('quote', context);
       }}
     >
       {children}

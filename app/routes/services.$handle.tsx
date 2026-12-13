@@ -1,17 +1,27 @@
 import {useState} from 'react';
-import {Link, useLoaderData} from 'react-router';
+import {Link, redirect, useLoaderData} from 'react-router';
 import type {Route} from './+types/services.$handle';
 import {seo} from '~/lib/seo';
 import {Reveal} from '~/components/Reveal';
-import {getServiceEntry} from '~/lib/services-catalog';
+import {QuoteButton} from '~/components/QuoteButton';
+import {
+  getServiceEntry,
+  SERVICE_REDIRECTS,
+  SERVICE_STEPS,
+  CAT_LABEL,
+  PRICE_FOOTNOTE,
+  priceLabel,
+  type ServiceEntry,
+  type ServiceDetail,
+} from '~/lib/services-catalog';
 import {COMPANY_NAME, CONTACT} from '~/lib/site';
 import plan from '~/assets/mp/svc-plan.jpg?url';
 import linear from '~/assets/mp/svc-linear.jpg?url';
 import track from '~/assets/mp/svc-track.jpg?url';
 import museum from '~/assets/mp/svc-museum.jpg?url';
-import install from '~/assets/mp/catalog-service.jpg?url';
 import insitu from '~/assets/mp/insitu.jpg?url';
 import designHero from '~/assets/mp/svc-design-hero.jpg?url';
+import servicesHero from '~/assets/svc/services-hero.jpg?url';
 
 export const meta: Route.MetaFunction = ({data, location}) => {
   if (!data?.service)
@@ -24,7 +34,12 @@ export const meta: Route.MetaFunction = ({data, location}) => {
 };
 
 export async function loader({params}: Route.LoaderArgs) {
-  const service = params.handle ? getServiceEntry(params.handle) : undefined;
+  const handle = params.handle ?? '';
+  // Retired handles (track/linear, the old 6-service set) keep their links alive.
+  if (Object.hasOwn(SERVICE_REDIRECTS, handle)) {
+    throw redirect(SERVICE_REDIRECTS[handle], 301);
+  }
+  const service = getServiceEntry(handle);
   if (!service) throw new Response('Service not found', {status: 404});
   return {service};
 }
@@ -71,27 +86,26 @@ const FAQS = [
   {q: 'Do I have to buy from you?', a: 'No obligation. The plan is yours to review — most clients order once they see the numbers.'},
   {q: 'Can you match an existing fixture?', a: 'Usually — send us the model and we’ll spec the layout around it.'},
 ];
-const RELATED = [
-  {t: 'Office Linear Lighting', s: 'Even, glare-free open-plan light.', img: linear, to: '/services/office-linear'},
-  {t: 'Retail Track Lighting', s: 'Aimable accent that sells product.', img: track, to: '/services/retail-track'},
-  {t: 'Licensed Installation', s: 'C-10 install to Title 24, turnkey.', img: install, to: '/services/installation'},
-];
+const DESIGN_RELATED = ['recessed-lighting', 'architectural-led-lighting', 'commercial-lighting'];
 
-export default function ServiceDetail() {
+export default function ServiceRoute() {
   const {service} = useLoaderData<typeof loader>();
+  // Lighting Design is the one service without `detail`: it keeps its bespoke
+  // page. `key` resets accordion/stepper state when moving between services.
+  return service.detail ? (
+    <ServicePage key={service.id} service={service} detail={service.detail} />
+  ) : (
+    <LightingDesign key={service.id} service={service} />
+  );
+}
+
+function LightingDesign({service}: {service: ServiceEntry}) {
   const [step, setStep] = useState(0);
   const [app, setApp] = useState(0);
   const [faqOpen, setFaqOpen] = useState<number | null>(0);
   return (
     <div className="w-full bg-background text-foreground font-body antialiased">
-      {/* breadcrumb */}
-      <div className="mx-auto max-w-[1280px] px-5 pt-6 sm:px-8">
-        <nav className="flex items-center gap-2 text-[12px] text-muted-foreground">
-          <Link to="/" className="hover:text-foreground">Home</Link><span>/</span>
-          <Link to="/services" className="hover:text-foreground">Services</Link><span>/</span>
-          <span className="text-foreground">{service.name}</span>
-        </nav>
-      </div>
+      <Breadcrumb name={service.name} />
 
       {/* hero — split */}
       <section className="mx-auto grid max-w-[1280px] grid-cols-1 items-center gap-10 px-5 py-12 sm:px-8 lg:grid-cols-[1fr_1.05fr] lg:gap-14 lg:py-16">
@@ -246,28 +260,7 @@ export default function ServiceDetail() {
         </div>
       </section>
 
-      {/* related services */}
-      <section className="bg-parchment">
-        <div className="mx-auto max-w-[1280px] px-5 py-20 sm:px-8">
-          <Reveal><h2 className="font-heading text-[28px]">Related services</h2></Reveal>
-          <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-3">
-            {RELATED.map((r, i) => (
-              <Reveal key={r.t} delay={i * 60}>
-                <Link to={r.to} prefetch="intent" className="lift group flex h-full flex-col overflow-hidden rounded-lg border border-border bg-background">
-                  <div className="img-zoom overflow-hidden bg-parchment" style={{aspectRatio: '16 / 10'}}>
-                    <img src={r.img} alt={r.t} className="h-full w-full object-cover" />
-                  </div>
-                  <div className="flex flex-1 flex-col p-5">
-                    <h3 className="font-heading text-[18px] leading-tight">{r.t}</h3>
-                    <p className="mt-1.5 flex-1 text-[13px] leading-relaxed text-muted-foreground">{r.s}</p>
-                    <span className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">Learn more <Arrow className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" /></span>
-                  </div>
-                </Link>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
+      <RelatedServices ids={DESIGN_RELATED} />
 
       {/* CTA band — full-bleed */}
       <section className="relative isolate overflow-hidden">
@@ -279,6 +272,192 @@ export default function ServiceDetail() {
             <p className="mx-auto mt-4 max-w-md text-[15px] text-white/80">Send us a plan or a few photos. We’ll send back a layout, a fixture list and a fixed quote — free.</p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link to="/lighting-calculator" prefetch="intent" className="press inline-flex h-12 items-center gap-2 rounded-sm bg-primary px-7 text-[14px] font-medium text-primary-foreground hover:bg-primary/90">Start my free plan <Arrow className="h-4 w-4" /></Link>
+              <a href={CONTACT.phoneHref} className="press inline-flex h-12 items-center gap-2 rounded-sm border border-white/40 px-6 text-[14px] text-white hover:bg-white/10"><Phone className="h-4 w-4" /> {CONTACT.phoneDisplay}</a>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Breadcrumb({name}: {name: string}) {
+  return (
+    <div className="mx-auto max-w-[1280px] px-5 pt-6 sm:px-8">
+      <nav className="flex items-center gap-2 text-[12px] text-muted-foreground">
+        <Link to="/" className="hover:text-foreground">Home</Link><span>/</span>
+        <Link to="/services" className="hover:text-foreground">Services</Link><span>/</span>
+        <span className="text-foreground">{name}</span>
+      </nav>
+    </div>
+  );
+}
+
+function RelatedServices({ids}: {ids: string[]}) {
+  const list = ids.map(getServiceEntry).filter((s): s is ServiceEntry => Boolean(s));
+  return (
+    <section className="bg-parchment">
+      <div className="mx-auto max-w-[1280px] px-5 py-20 sm:px-8">
+        <Reveal><h2 className="font-heading text-[28px]">Related services</h2></Reveal>
+        <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-3">
+          {list.map((r, i) => (
+            <Reveal key={r.id} delay={i * 60}>
+              <Link to={`/services/${r.id}`} prefetch="intent" className="lift group flex h-full flex-col overflow-hidden rounded-lg border border-border bg-background">
+                <div className="img-zoom overflow-hidden bg-parchment" style={{aspectRatio: '16 / 10'}}>
+                  <img src={r.img} alt={r.name} loading="lazy" className="h-full w-full object-cover" />
+                </div>
+                <div className="flex flex-1 flex-col p-5">
+                  <h3 className="font-heading text-[18px] leading-tight">{r.name}</h3>
+                  <p className="mt-1.5 flex-1 text-[13px] leading-relaxed text-muted-foreground">{r.blurb}</p>
+                  <p className="tnum mt-4 text-[13.5px] font-medium">{priceLabel(r.price)}</p>
+                  <span className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">Learn more <Arrow className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" /></span>
+                </div>
+              </Link>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Every service except Lighting Design: copy, price and FAQ come from `detail`. */
+function ServicePage({service, detail}: {service: ServiceEntry; detail: ServiceDetail}) {
+  const [faqOpen, setFaqOpen] = useState<number | null>(0);
+  const {price} = service;
+  const priced = typeof price === 'object';
+  const quote = {productTitle: service.name, quantity: 1, path: `/services/${service.id}`, kind: 'service' as const};
+  const cta = 'press inline-flex h-12 items-center justify-center gap-2 rounded-sm bg-primary px-7 text-[14px] font-medium text-primary-foreground hover:bg-primary/90';
+  return (
+    <div className="w-full bg-background text-foreground font-body antialiased">
+      <Breadcrumb name={service.name} />
+
+      {/* hero — split */}
+      <section className="mx-auto grid max-w-[1280px] grid-cols-1 items-center gap-10 px-5 py-12 sm:px-8 lg:grid-cols-[1fr_1.05fr] lg:gap-14 lg:py-16">
+        <Reveal>
+          <p className="type-eyebrow">{CAT_LABEL[service.cat]}</p>
+          <h1 className="mt-3 font-heading text-[38px] leading-[1.05] tracking-[-0.02em] sm:text-[50px]">{service.name}</h1>
+          <p className="mt-5 max-w-md text-[16px] leading-relaxed text-muted-foreground">{detail.lead}</p>
+          <div className="mt-6">
+            <p className="tnum font-heading text-[24px]">{priceLabel(price)}{priced ? '*' : ''}</p>
+            {priced && price.note ? <p className="mt-1 text-[13px] text-muted-foreground">{price.note}</p> : null}
+          </div>
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+            <QuoteButton context={quote} className={cta}>Get a free estimate <Arrow className="h-4 w-4" /></QuoteButton>
+            <a href={CONTACT.phoneHref} className="press inline-flex h-12 items-center justify-center gap-2 rounded-sm border border-onyx/25 px-6 text-[14px] hover:border-foreground"><Phone className="h-4 w-4" /> Call or text {CONTACT.phoneDisplay}</a>
+          </div>
+          <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2 text-[12.5px] text-muted-foreground">
+            {['Licensed C-10', 'Permits handled', 'Free estimates'].map((t) => <span key={t} className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-foreground" />{t}</span>)}
+          </div>
+        </Reveal>
+        <Reveal delay={80}>
+          <div className="img-zoom overflow-hidden rounded-lg bg-parchment" style={{aspectRatio: '4 / 3'}}>
+            <img src={service.img} alt={service.name} className="h-full w-full object-cover" />
+          </div>
+        </Reveal>
+      </section>
+
+      {/* overview */}
+      <section className="bg-parchment">
+        <Reveal className="mx-auto max-w-[860px] px-5 py-16 sm:px-8 lg:py-20">
+          <h2 className="type-eyebrow">Overview</h2>
+          {detail.overview.map((t, i) => <p key={t} className={i ? 'mt-4 text-[16px] leading-relaxed text-muted-foreground' : 'mt-5 font-heading text-[22px] leading-[1.4] sm:text-[24px]'}>{t}</p>)}
+        </Reveal>
+      </section>
+
+      {/* included + when to call */}
+      <section className="mx-auto grid max-w-[1280px] grid-cols-1 gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:gap-16">
+        <Reveal>
+          <p className="type-eyebrow">What’s included</p>
+          <ul className="mt-6 divide-y divide-border border-y border-border">
+            {detail.includes.map((t) => (
+              <li key={t} className="flex gap-3 py-3.5 text-[15px]"><Check className="mt-1 h-4 w-4 shrink-0 text-primary" />{t}</li>
+            ))}
+          </ul>
+        </Reveal>
+        <Reveal delay={60}>
+          <p className="type-eyebrow">When to call us</p>
+          <ul className="mt-6 divide-y divide-border border-y border-border">
+            {detail.signs.map((t) => (
+              <li key={t} className="flex gap-3 py-3.5 text-[15px]"><Arrow className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />{t}</li>
+            ))}
+          </ul>
+        </Reveal>
+      </section>
+
+      {/* process */}
+      <section className="bg-onyx text-white">
+        <div className="mx-auto max-w-[1280px] px-5 py-20 sm:px-8">
+          <Reveal>
+            <p className="type-eyebrow" style={{color: 'rgba(255,255,255,0.6)'}}>How it works</p>
+            <h2 className="mt-3 font-heading text-[30px] leading-[1.1] sm:text-[38px]">From first call to final inspection.</h2>
+          </Reveal>
+          <div className="mt-10 grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-white/15 bg-white/15 sm:grid-cols-2 lg:grid-cols-4">
+            {SERVICE_STEPS.map((st, i) => (
+              <Reveal key={st.n} delay={i * 60} className="bg-onyx">
+                <div className="h-full p-7">
+                  <span className="tnum font-heading text-[28px] text-white/40">{st.n}</span>
+                  <h3 className="mt-3 font-heading text-[19px]">{st.t}</h3>
+                  <p className="mt-2 text-[13.5px] leading-relaxed text-white/70">{st.d}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* pricing */}
+      <section className="bg-parchment">
+        <div className="mx-auto max-w-[820px] px-5 py-16 sm:px-8">
+          <Reveal>
+            <div className="rounded-lg border border-border bg-background p-8 sm:p-10">
+              <p className="type-eyebrow">Pricing</p>
+              <h2 className="tnum mt-3 font-heading text-[30px]">{priceLabel(price)}{priced ? '*' : ''}</h2>
+              {priced && price.note ? <p className="mt-1 text-[14px] text-muted-foreground">{price.note}</p> : null}
+              <p className="mt-6 text-[14.5px] font-medium">What affects the price</p>
+              <ul className="mt-3 space-y-2">
+                {detail.factors.map((t) => <li key={t} className="flex gap-2.5 text-[14px] text-muted-foreground"><span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-muted-foreground" />{t}</li>)}
+              </ul>
+              {priced ? <p className="mt-6 text-[12px] text-muted-foreground">*{PRICE_FOOTNOTE}</p> : null}
+              <QuoteButton context={quote} className={`${cta} mt-7`}>Get a free estimate <Arrow className="h-4 w-4" /></QuoteButton>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section className="mx-auto max-w-[840px] px-5 py-16 sm:px-8">
+        <Reveal><h2 className="font-heading text-[28px]">Questions, answered</h2></Reveal>
+        <div className="mt-8 divide-y divide-border border-y border-border">
+          {detail.faqs.map((f, i) => {
+            const isOpen = faqOpen === i;
+            return (
+              <div key={f.q}>
+                <button onClick={() => setFaqOpen(isOpen ? null : i)} aria-expanded={isOpen} className="press flex w-full items-center justify-between gap-6 py-5 text-left">
+                  <span className="text-[15px] font-medium">{f.q}</span>
+                  <Chevron className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
+                </button>
+                <div className="grid transition-all duration-300" style={{gridTemplateRows: isOpen ? '1fr' : '0fr'}}>
+                  <div className="overflow-hidden"><p className="pb-5 pr-10 text-[14px] leading-relaxed text-muted-foreground">{f.a}</p></div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <RelatedServices ids={detail.related} />
+
+      {/* CTA band — full-bleed */}
+      <section className="relative isolate overflow-hidden">
+        <img src={servicesHero} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover" />
+        <div className="absolute inset-0 -z-10 bg-black/60" />
+        <div className="mx-auto max-w-[900px] px-5 py-24 text-center text-white sm:px-8">
+          <Reveal>
+            <h2 className="mx-auto max-w-xl font-heading text-[32px] leading-[1.1] sm:text-[44px]">Get a free estimate.</h2>
+            <p className="mx-auto mt-4 max-w-md text-[15px] text-white/80">Tell us about the job and where it is. We’ll come back with a written estimate.</p>
+            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <QuoteButton context={quote} className={cta}>Get a free estimate <Arrow className="h-4 w-4" /></QuoteButton>
               <a href={CONTACT.phoneHref} className="press inline-flex h-12 items-center gap-2 rounded-sm border border-white/40 px-6 text-[14px] text-white hover:bg-white/10"><Phone className="h-4 w-4" /> {CONTACT.phoneDisplay}</a>
             </div>
           </Reveal>

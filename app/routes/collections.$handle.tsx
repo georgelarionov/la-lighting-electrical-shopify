@@ -239,7 +239,7 @@ export default function Collection() {
                   Get a free lighting plan
                 </QuoteButton>
                 <Link
-                  to="/services/installation"
+                  to="/services/architectural-led-lighting"
                   prefetch="intent"
                   className="press inline-flex h-11 items-center rounded-sm border border-hairline px-6 type-caption font-medium text-ink transition-colors hover:border-ink"
                 >

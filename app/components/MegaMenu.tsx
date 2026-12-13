@@ -41,6 +41,7 @@ export function MegaMenuItem({
   footerLabel,
   footerHref,
   aside,
+  wideRest,
 }: {
   label: string;
   href: string;
@@ -52,6 +53,8 @@ export function MegaMenuItem({
   footerHref: string;
   /** Right-hand closing note — a secondary link, not a decorated banner. */
   aside?: React.ReactNode;
+  /** Two-column compact list, for a long `rest` (Services has 13). */
+  wideRest?: boolean;
 }) {
   return (
     <NavigationMenu.Item>
@@ -74,7 +77,7 @@ export function MegaMenuItem({
       </NavigationMenu.Trigger>
 
       <NavigationMenu.Content>
-        <div className="container-page grid gap-x-12 gap-y-10 pb-8 pt-10 lg:grid-cols-[1fr_17rem]">
+        <div className={cn('container-page grid gap-x-12 gap-y-10 pb-8 pt-10', wideRest ? 'lg:grid-cols-[1fr_34rem]' : 'lg:grid-cols-[1fr_17rem]')}>
           <div>
             <PanelHeading>{featuredHeading}</PanelHeading>
             <ul className="mt-5 grid list-none grid-cols-3 gap-6">
@@ -107,7 +110,7 @@ export function MegaMenuItem({
             {/* No rules between rows: the divider sat directly under the item
                 you were pointing at, so hovering read as the link sprouting an
                 underline. Spacing separates them just as well. */}
-            <ul className="mt-4 grid list-none grid-cols-2 gap-x-8 gap-y-1 lg:grid-cols-1">
+            <ul className={cn('mt-4 grid list-none grid-cols-2 gap-x-8 gap-y-1', !wideRest && 'lg:grid-cols-1')}>
               {rest.map((item) => (
                 <li key={item.key}>
                   <PanelLink to={item.url} className="group block py-2">

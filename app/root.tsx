@@ -172,7 +172,8 @@ export function Layout({children}: {children?: React.ReactNode}) {
       </head>
       <body>
         {children}
-        {import.meta.env.DEV && <Agentation />}
+        {/* ponytail: temporarily hidden; restore `import.meta.env.DEV &&` to bring it back */}
+        {false && <Agentation />}
         {/* Zoho SalesIQ chat widget (hosts allowlisted in app/entry.server.tsx CSP). */}
         <script
           nonce={nonce}

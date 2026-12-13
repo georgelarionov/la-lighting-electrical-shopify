@@ -24,9 +24,11 @@ export async function action({
       email: values.email,
       phone: values.phone,
       source: values.product
-        ? values.product.kind === 'pricing'
-          ? 'Website — pricing request (product page)'
-          : 'Website — install request (product page)'
+        ? {
+            pricing: 'Website — pricing request (product page)',
+            install: 'Website — install request (product page)',
+            service: 'Website — estimate request (service page)',
+          }[values.product.kind]
         : 'Website — quote drawer',
       description: describeQuoteLead(values, {
         smsConsent: formData.get('smsConsent') === 'yes',

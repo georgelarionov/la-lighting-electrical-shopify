@@ -1,9 +1,9 @@
 /**
  * Project portfolio — static brand content (projects are not a Storefront API
- * resource). Mirrors `services.ts`: marketing copy lives in code. Consumed by
+ * resource). Mirrors `services-catalog.ts`: marketing copy lives in code. Consumed by
  * `routes/projects._index.tsx` (grid) and `routes/projects.$handle.tsx`
  * (detail). `image` is a key resolved by `ProjectPhoto` (self-hosted assets);
- * `services` cross-links handles into `services.ts`.
+ * `services` cross-links handles into `services-catalog.ts`.
  */
 
 export type ProjectImage = '1' | '2' | '3' | '4' | '5' | '6' | '7';
@@ -23,7 +23,7 @@ export type Project = {
   image: ProjectImage;
   /** Optional YouTube video id — renders a click-to-play hero. */
   youtubeId?: string;
-  /** Handles into `services.ts` for cross-linking. */
+  /** Handles into `services-catalog.ts` for cross-linking. */
   services: string[];
 };
 
@@ -49,7 +49,7 @@ export const PROJECTS: ReadonlyArray<Project> = [
     // Frame from the project install video (The Resort, Playa Vista).
     image: '7',
     youtubeId: 'pnwd9xA2_3Q',
-    services: ['hospitality-architectural-lighting-installation', 'lighting-design', 'electrical-installation'],
+    services: ['architectural-led-lighting', 'lighting-design', 'commercial-lighting'],
   },
   {
     handle: 'marina-del-rey-residence',
@@ -70,7 +70,7 @@ export const PROJECTS: ReadonlyArray<Project> = [
       'Licensed install and final aiming',
     ],
     image: '1',
-    services: ['lighting-design', 'electrical-installation', 'lighting-controls'],
+    services: ['lighting-design', 'recessed-lighting', 'architectural-led-lighting'],
   },
   {
     handle: 'santa-monica-storefront',
@@ -91,7 +91,7 @@ export const PROJECTS: ReadonlyArray<Project> = [
       'Permit coordination and install',
     ],
     image: '2',
-    services: ['lighting-design', 'led-retrofits', 'electrical-installation'],
+    services: ['lighting-design', 'commercial-lighting', 'permits-inspections'],
   },
   {
     handle: 'beverly-hills-evening-room',
@@ -112,7 +112,7 @@ export const PROJECTS: ReadonlyArray<Project> = [
       'Licensed install and commissioning',
     ],
     image: '3',
-    services: ['lighting-design', 'lighting-controls', 'electrical-installation'],
+    services: ['lighting-design', 'architectural-led-lighting', 'commercial-lighting'],
   },
   {
     handle: 'culver-city-office',
@@ -133,7 +133,7 @@ export const PROJECTS: ReadonlyArray<Project> = [
       'Controls programming and handover',
     ],
     image: '4',
-    services: ['lighting-design', 'title-24-compliance', 'lighting-controls'],
+    services: ['lighting-design', 'commercial-lighting', 'permits-inspections'],
   },
   {
     handle: 'venice-gallery',
@@ -154,7 +154,7 @@ export const PROJECTS: ReadonlyArray<Project> = [
       'Ongoing maintenance and re-aiming',
     ],
     image: '5',
-    services: ['lighting-design', 'electrical-installation', 'maintenance-service'],
+    services: ['lighting-design', 'commercial-lighting', 'troubleshooting-repairs'],
   },
   {
     handle: 'downtown-la-restaurant',
@@ -175,7 +175,7 @@ export const PROJECTS: ReadonlyArray<Project> = [
       'Licensed install and commissioning',
     ],
     image: '6',
-    services: ['lighting-controls', 'led-retrofits', 'electrical-installation'],
+    services: ['lighting-design', 'commercial-lighting', 'architectural-led-lighting'],
   },
 ];
 

@@ -101,9 +101,12 @@ export const PRIMARY_NAV: ReadonlyArray<{
   to: string;
   /** Which mega-menu panel this item opens. The trigger stays a real link. */
   mega?: 'catalog' | 'services';
+  /** Small "New" tag after the label — for a feature worth pointing at. */
+  badge?: string;
 }> = [
   {label: 'Catalog', to: '/collections', mega: 'catalog'},
   {label: 'Services', to: '/services', mega: 'services'},
+  {label: 'Visualizer', to: '/visualizer', badge: 'New'},
   {label: 'Projects', to: '/projects'},
   {label: 'About', to: '/pages/about'},
   {label: 'Contacts', to: '/contact'},
@@ -116,6 +119,7 @@ export const PRIMARY_NAV: ReadonlyArray<{
  * here — the tight centered desktop bar has no room for it.
  */
 export const MOBILE_NAV: ReadonlyArray<{label: string; to: string}> = [
+  {label: 'Visualizer', to: '/visualizer'},
   {label: 'Projects', to: '/projects'},
   {label: 'Blog', to: '/blog'},
   {label: 'About', to: '/pages/about'},
@@ -163,8 +167,8 @@ export const PROMISE_ITEMS: ReadonlyArray<{title: string; body: string}> = [
  */
 export const FOOTER_SERVICES: ReadonlyArray<{label: string; to: string}> = [
   {label: 'Free lighting design', to: '/services/lighting-design'},
-  {label: 'Licensed installation', to: '/services/installation'},
-  {label: 'Electrical work', to: '/services/electrical'},
+  {label: 'Panel upgrades', to: '/services/panel-upgrades'},
+  {label: 'EV charger installation', to: '/services/ev-charger-installation'},
   {label: 'Lighting calculator', to: '/lighting-calculator'},
   {label: 'See it in your space', to: '/visualizer'},
   {label: 'All services', to: '/services'},

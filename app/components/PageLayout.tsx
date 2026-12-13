@@ -4,6 +4,7 @@ import {useOptimisticCart} from '@shopify/hydrogen';
 import type {CartApiQueryFragment, NavQuery} from 'storefrontapi.generated';
 import {Aside, useAside} from '~/components/Aside';
 import {QuoteAside} from '~/components/QuoteAside';
+import {VisualizerPill} from '~/components/VisualizerPill';
 import {CartMain} from '~/components/CartMain';
 import {Footer} from '~/components/Footer';
 import {Header} from '~/components/Header';
@@ -41,6 +42,7 @@ export function PageLayout({
       />
       <main className="min-h-[60vh]">{children}</main>
       <Footer nav={nav} />
+      <VisualizerPill />
     </Aside.Provider>
   );
 }

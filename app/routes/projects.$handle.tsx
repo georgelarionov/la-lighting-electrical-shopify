@@ -3,7 +3,7 @@ import type {Route} from './+types/projects.$handle';
 import {seo} from '~/lib/seo';
 import {Check} from 'lucide-react';
 import {PROJECTS, getProject} from '~/lib/projects';
-import {getService} from '~/lib/services';
+import {getServiceEntry} from '~/lib/services-catalog';
 import {PageHeader} from '~/components/PageHeader';
 import {ProjectPhoto} from '~/components/ProjectPhoto';
 import {ProjectVideo} from '~/components/ProjectVideo';
@@ -32,8 +32,8 @@ export async function loader({params}: Route.LoaderArgs) {
 
   const services = project.services
     .map((handle) => {
-      const service = getService(handle);
-      return service ? {handle: service.handle, title: service.title} : null;
+      const service = getServiceEntry(handle);
+      return service ? {handle: service.id, title: service.name} : null;
     })
     .filter((s): s is {handle: string; title: string} => s !== null);
 

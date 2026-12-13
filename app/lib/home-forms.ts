@@ -54,7 +54,7 @@ export function validateQuote(formData: FormData): {
       variant: string;
       quantity: string;
       path: string;
-      kind: 'install' | 'pricing';
+      kind: 'install' | 'pricing' | 'service';
       /** e.g. a configured layout's parts list and estimate. */
       details: string;
     };
@@ -78,6 +78,8 @@ export function validateQuote(formData: FormData): {
         kind:
           formData.get('kind') === 'pricing'
             ? ('pricing' as const)
+            : formData.get('kind') === 'service'
+            ? ('service' as const)
             : ('install' as const),
       }
     : undefined;
@@ -93,7 +95,7 @@ export function validateQuote(formData: FormData): {
   // An install request already names the fixture, so free text is optional
   // there; a bare project enquiry tells us nothing without it. The job-site
   // address trades places with it — we cannot price an install without one.
-  if (product?.kind === 'install') {
+  if (product && product.kind !== 'pricing') {
     if (!address) errors.address = 'Where is the job? Street, city and ZIP.';
   } else if (!product && !message) {
     errors.message = 'Tell us a little about the project.';
@@ -133,9 +135,11 @@ export function describeQuoteLead(
   if (values.product) {
     const {title, variant, quantity, path, kind} = values.product;
     lines.push(
-      `${kind === 'pricing' ? 'Pricing request' : 'Install request'} — ${title}${variant ? ` (${variant})` : ''} × ${quantity}`,
+      kind === 'service'
+        ? `Service request — ${title}`
+        : `${kind === 'pricing' ? 'Pricing request' : 'Install request'} — ${title}${variant ? ` (${variant})` : ''} × ${quantity}`,
     );
-    if (path) lines.push(`Product: ${path}`);
+    if (path) lines.push(`${kind === 'service' ? 'Page' : 'Product'}: ${path}`);
     if (values.product.details) lines.push(values.product.details);
   }
   if (values.address) lines.push(`Job site: ${values.address}`);

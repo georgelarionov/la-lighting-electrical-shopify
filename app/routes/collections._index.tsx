@@ -9,7 +9,12 @@ import {QuoteButton} from '~/components/QuoteButton';
 import {PlaceholderImage} from '~/components/sections/PlaceholderImage';
 import {buildNav, type NavCategory} from '~/lib/nav';
 import {CATALOG_SCENARIOS, COMPANY_NAME} from '~/lib/site';
+import {ALS_HANDLE} from '~/lib/als';
+import {FTC_HANDLE} from '~/lib/ftc';
 import serviceImg from '~/assets/mp/catalog-service.jpg?url';
+import alsImg from '~/assets/home/als-t.jpg?url';
+import vizImg from '~/assets/viz/demo-after.jpg?url';
+import ecoImg from '~/assets/ftc/open-office.jpg?url';
 
 /**
  * `location.pathname` deliberately drops the query string, so every filtered
@@ -21,7 +26,7 @@ export const meta: Route.MetaFunction = ({data, location}) => {
   const base = seo({
     title: `All Lighting — Full Catalog | ${COMPANY_NAME}`,
     description:
-      'Every fixture we carry, in one place: linear lighting, magnetic track, track heads, ring pendants, panels, sconces and bollards. Buy the part, or have us design and install it.',
+      'Every fixture we carry, in one place: the ALS linear system (design it in 3D), ECO linear pendants, magnetic track, track heads, sconces and bollards. Buy the part, see it in your room, or have us install it.',
     url: location.pathname,
   });
   const categories = data?.categories ?? [];
@@ -131,6 +136,11 @@ const finishHex = (name: string) => FINISH_HEX[name] ?? '#b8b2a8';
 const SORTS = ['Featured', 'Price: low → high', 'Price: high → low', 'Name A → Z'];
 const fmt = (n: number) => '$' + n.toLocaleString('en-US');
 const has = (s: Set<string>) => s.size > 0;
+const LEAD = [ALS_HANDLE, FTC_HANDLE];
+const rank = (p: CatalogProduct) => {
+  const i = LEAD.indexOf(p.handle);
+  return i >= 0 ? i : p.img ? LEAD.length : LEAD.length + 1;
+};
 const intersects = (a: string[], s: Set<string>) => a.some((x) => s.has(x));
 
 export default function Catalog() {
@@ -219,7 +229,9 @@ export default function Catalog() {
     if (sort === 'Price: low → high') r = [...r].sort((a, b) => a.price - b.price);
     else if (sort === 'Price: high → low') r = [...r].sort((a, b) => b.price - a.price);
     else if (sort === 'Name A → Z') r = [...r].sort((a, b) => a.name.localeCompare(b.name));
-    // 'Featured' keeps the Storefront API order.
+    // 'Featured': the new lines (ALS, ECO) lead, then everything with a photo,
+    // then parts still waiting on one; Storefront order within each group.
+    else r = [...r].sort((a, b) => rank(a) - rank(b));
     return r;
   }, [products, cats, ccts, finishes, priceMax, sort]);
   const chips: {group: string; v: string; clear: () => void}[] = [
@@ -273,15 +285,16 @@ export default function Catalog() {
             Every light we make
           </h1>
           <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
-            Ceiling lines, movable spotlights, floating rings, soft panels and
-            outdoor posts — {products.length} fixtures in all. You don’t need to
-            know the trade name for any of it: start from the room you’re
-            lighting, or just scroll. Buy the part, or have us design and
+            Linear systems, magnetic track, spotlights, sconces and outdoor
+            posts — {products.length} fixtures and parts in all. Design an ALS
+            run in 3D, see any fixture in a photo of your room, or start from
+            the room you’re lighting below. Buy the part, or have us design and
             install the whole thing.
           </p>
         </Reveal>
       </section>
 
+      <NewBand />
       <ScenarioRow categories={categories} />
       <CategoryHub categories={categories} />
 
@@ -466,6 +479,66 @@ function CategoryHub({categories}: {categories: NavCategory[]}) {
           ))}
         </ul>
       </Reveal>
+    </section>
+  );
+}
+
+const NEW_ITEMS = [
+  {
+    eyebrow: 'New · 3D configurator',
+    title: 'Design your ALS light',
+    text: 'Rectangle, L, T or your own shape — set every side and see it lit.',
+    cta: 'Start designing',
+    to: `/products/${ALS_HANDLE}/design`,
+    img: alsImg,
+    alt: 'A T-shaped ALS linear light in the 3D configurator',
+  },
+  {
+    eyebrow: 'New · Room visualizer',
+    title: 'See it in your space',
+    text: 'Upload a photo of your room and see any fixture installed.',
+    cta: 'Try it free',
+    to: '/visualizer',
+    img: vizImg,
+    alt: 'A room shown with linear pendants installed',
+  },
+  {
+    eyebrow: 'Last chance · ECO series',
+    title: '4 ft Linear LED Pendant',
+    text: 'Clearance on the last units, with volume pricing on top.',
+    cta: 'Shop ECO',
+    to: `/products/${FTC_HANDLE}`,
+    img: ecoImg,
+    alt: 'An open office lit by rows of 4 ft linear pendants',
+  },
+];
+
+/** What's new, above the filters: the configurator, the visualizer, the ECO clearance. */
+function NewBand() {
+  return (
+    <section className="mx-auto max-w-[1320px] px-5 pb-14 sm:px-8">
+      <ul className="grid list-none grid-cols-1 gap-4 md:grid-cols-3">
+        {NEW_ITEMS.map((n, i) => (
+          <li key={n.to}>
+            <Reveal delay={i * 60}>
+              <Link to={n.to} prefetch="intent" className="lift group block overflow-hidden rounded-lg bg-parchment">
+                <div className="img-zoom relative overflow-hidden" style={{aspectRatio: '16 / 10'}}>
+                  <img src={n.img} alt={n.alt} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                </div>
+                <div className="px-5 pb-5 pt-4">
+                  <p className="type-eyebrow !text-[10.5px] !text-primary">{n.eyebrow}</p>
+                  <h2 className="mt-1.5 text-[18px] font-semibold tracking-[-0.01em]">{n.title}</h2>
+                  <p className="mt-1 text-[13.5px] leading-snug text-muted-foreground">{n.text}</p>
+                  <span className="mt-3 inline-flex items-center gap-1.5 text-[13.5px] font-medium text-primary">
+                    {n.cta}
+                    <Arrow className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                  </span>
+                </div>
+              </Link>
+            </Reveal>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

@@ -1,16 +1,17 @@
 import {useLoaderData} from 'react-router';
 import type {Route} from './+types/_index';
 import {seo} from '~/lib/seo';
-import {Hero} from '~/components/sections/Hero';
 import {TrustStrip} from '~/components/sections/TrustStrip';
 import {CatalogSlider} from '~/components/sections/CatalogSlider';
-import {Services} from '~/components/sections/Services';
 import {TwoUp} from '~/components/sections/TwoUp';
 import {Projects} from '~/components/sections/Projects';
 import {PromiseSection} from '~/components/sections/Promise';
 import {QuoteCta} from '~/components/sections/QuoteCta';
 import {BlogPosts} from '~/components/sections/BlogPosts';
 import {Offer} from '~/components/sections/Offer';
+import {AlsHero, VisualizerTile, NewGrid} from '~/components/sections/Spotlight';
+import {ALS_HANDLE} from '~/lib/als';
+import {FTC_HANDLE} from '~/lib/ftc';
 import {
   validateQuote,
   describeQuoteLead,
@@ -21,9 +22,9 @@ import {COMPANY_NAME} from '~/lib/site';
 
 export const meta: Route.MetaFunction = ({location}) => {
   return seo({
-    title: `${COMPANY_NAME} | Commercial & Industrial Electrical Services`,
+    title: `${COMPANY_NAME} | Architectural Lighting & Licensed Electrical Services`,
     description:
-      'Licensed, insured, and certified electrical services in Los Angeles — installation, maintenance, and lighting design for commercial and industrial facilities.',
+      'Design an ALS linear light in 3D, see any fixture in your own room, and book licensed electrical work with up-front pricing — lighting and electrical across Los Angeles County.',
     url: location.pathname,
   });
 };
@@ -34,7 +35,7 @@ export async function loader(args: Route.LoaderArgs) {
 }
 
 async function loadCriticalData({context}: Route.LoaderArgs) {
-  const [featuredResult, articlesResult] = await Promise.all([
+  const [featuredResult, articlesResult, spotlight] = await Promise.all([
     context.storefront.query(HOME_FEATURED_QUERY).catch((error: Error) => {
       console.error(error);
       return null;
@@ -43,11 +44,19 @@ async function loadCriticalData({context}: Route.LoaderArgs) {
       console.error(error);
       return null;
     }),
+    context.storefront
+      .query(HOME_SPOTLIGHT_QUERY, {variables: {als: ALS_HANDLE, eco: FTC_HANDLE}})
+      .catch((error: Error) => {
+        console.error(error);
+        return null;
+      }),
   ]);
 
   return {
     featured: featuredResult?.collection?.products?.nodes ?? [],
     articles: articlesResult?.articles?.nodes ?? [],
+    als: spotlight?.als ?? null,
+    eco: spotlight?.eco ?? null,
   };
 }
 
@@ -77,10 +86,12 @@ export default function Homepage() {
   const data = useLoaderData<typeof loader>();
   return (
     <>
-      <Hero />
+      {/* What's new leads (owner, 2026-12); the brand story follows. */}
+      <AlsHero als={data.als} />
+      <VisualizerTile />
+      <NewGrid eco={data.eco} />
       <TrustStrip />
       <CatalogSlider products={data.featured} />
-      <Services />
       <TwoUp />
       <Projects />
       <PromiseSection />
@@ -123,6 +134,41 @@ const HOME_FEATURED_QUERY = `#graphql
           ...HomeFeaturedProduct
         }
       }
+    }
+  }
+` as const;
+
+// Live prices + volume tiers for the "what's new" tiles.
+const HOME_SPOTLIGHT_QUERY = `#graphql
+  fragment HomeSpotProduct on Product {
+    handle
+    priceRange {
+      minVariantPrice {
+        amount
+        currencyCode
+      }
+    }
+    compareAtPriceRange {
+      minVariantPrice {
+        amount
+        currencyCode
+      }
+    }
+    volumeTiers: metafield(namespace: "custom", key: "volume_tiers") {
+      value
+    }
+  }
+  query HomeSpotlight(
+    $als: String!
+    $eco: String!
+    $country: CountryCode
+    $language: LanguageCode
+  ) @inContext(country: $country, language: $language) {
+    als: product(handle: $als) {
+      ...HomeSpotProduct
+    }
+    eco: product(handle: $eco) {
+      ...HomeSpotProduct
     }
   }
 ` as const;

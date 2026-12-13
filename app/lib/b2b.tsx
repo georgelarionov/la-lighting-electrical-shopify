@@ -77,7 +77,10 @@ export function b2bMoney<T extends {amount: string}>(
   prices: unknown,
   b2b: B2B | null,
 ): T {
-  return {...money, amount: String(b2bPrice(Number(money.amount), prices, b2b))};
+  // Unchanged price → the same object, so callers comparing `amount` strings
+  // ("99.0" vs "99") don't see a phantom discount.
+  const amount = b2bPrice(Number(money.amount), prices, b2b);
+  return amount === Number(money.amount) ? money : {...money, amount: String(amount)};
 }
 
 /** The signed-in customer's B2B identity (null when signed out). */

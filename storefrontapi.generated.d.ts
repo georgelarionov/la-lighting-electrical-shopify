@@ -362,6 +362,48 @@ export type HomeFeaturedQuery = {
   }>;
 };
 
+export type HomeSpotProductFragment = Pick<StorefrontAPI.Product, 'handle'> & {
+  priceRange: {
+    minVariantPrice: Pick<StorefrontAPI.MoneyV2, 'amount' | 'currencyCode'>;
+  };
+  compareAtPriceRange: {
+    minVariantPrice: Pick<StorefrontAPI.MoneyV2, 'amount' | 'currencyCode'>;
+  };
+  volumeTiers?: StorefrontAPI.Maybe<Pick<StorefrontAPI.Metafield, 'value'>>;
+};
+
+export type HomeSpotlightQueryVariables = StorefrontAPI.Exact<{
+  als: StorefrontAPI.Scalars['String']['input'];
+  eco: StorefrontAPI.Scalars['String']['input'];
+  country?: StorefrontAPI.InputMaybe<StorefrontAPI.CountryCode>;
+  language?: StorefrontAPI.InputMaybe<StorefrontAPI.LanguageCode>;
+}>;
+
+export type HomeSpotlightQuery = {
+  als?: StorefrontAPI.Maybe<
+    Pick<StorefrontAPI.Product, 'handle'> & {
+      priceRange: {
+        minVariantPrice: Pick<StorefrontAPI.MoneyV2, 'amount' | 'currencyCode'>;
+      };
+      compareAtPriceRange: {
+        minVariantPrice: Pick<StorefrontAPI.MoneyV2, 'amount' | 'currencyCode'>;
+      };
+      volumeTiers?: StorefrontAPI.Maybe<Pick<StorefrontAPI.Metafield, 'value'>>;
+    }
+  >;
+  eco?: StorefrontAPI.Maybe<
+    Pick<StorefrontAPI.Product, 'handle'> & {
+      priceRange: {
+        minVariantPrice: Pick<StorefrontAPI.MoneyV2, 'amount' | 'currencyCode'>;
+      };
+      compareAtPriceRange: {
+        minVariantPrice: Pick<StorefrontAPI.MoneyV2, 'amount' | 'currencyCode'>;
+      };
+      volumeTiers?: StorefrontAPI.Maybe<Pick<StorefrontAPI.Metafield, 'value'>>;
+    }
+  >;
+};
+
 export type HomeArticleFragment = Pick<
   StorefrontAPI.Article,
   'id' | 'title' | 'handle' | 'excerpt' | 'publishedAt'
@@ -1791,6 +1833,10 @@ interface GeneratedQueryTypes {
   '#graphql\n  fragment HomeFeaturedProduct on Product {\n    id\n    title\n    handle\n    productType\n    featuredImage {\n      id\n      url\n      altText\n      width\n      height\n    }\n    priceRange {\n      minVariantPrice {\n        amount\n        currencyCode\n      }\n    }\n  }\n  query HomeFeatured($country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    collection(handle: "frontpage") {\n      products(first: 12, sortKey: COLLECTION_DEFAULT) {\n        nodes {\n          ...HomeFeaturedProduct\n        }\n      }\n    }\n  }\n': {
     return: HomeFeaturedQuery;
     variables: HomeFeaturedQueryVariables;
+  };
+  '#graphql\n  fragment HomeSpotProduct on Product {\n    handle\n    priceRange {\n      minVariantPrice {\n        amount\n        currencyCode\n      }\n    }\n    compareAtPriceRange {\n      minVariantPrice {\n        amount\n        currencyCode\n      }\n    }\n    volumeTiers: metafield(namespace: "custom", key: "volume_tiers") {\n      value\n    }\n  }\n  query HomeSpotlight(\n    $als: String!\n    $eco: String!\n    $country: CountryCode\n    $language: LanguageCode\n  ) @inContext(country: $country, language: $language) {\n    als: product(handle: $als) {\n      ...HomeSpotProduct\n    }\n    eco: product(handle: $eco) {\n      ...HomeSpotProduct\n    }\n  }\n': {
+    return: HomeSpotlightQuery;
+    variables: HomeSpotlightQueryVariables;
   };
   '#graphql\n  fragment HomeArticle on Article {\n    id\n    title\n    handle\n    excerpt\n    publishedAt\n    image {\n      id\n      url\n      altText\n      width\n      height\n    }\n    author: authorV2 {\n      name\n    }\n    blog {\n      handle\n    }\n  }\n  query HomeArticles($country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    articles(first: 3, sortKey: PUBLISHED_AT, reverse: true) {\n      nodes {\n        ...HomeArticle\n      }\n    }\n  }\n': {
     return: HomeArticlesQuery;
