@@ -1,5 +1,6 @@
+import {useRef} from 'react';
 import {Link} from 'react-router';
-import {ArrowRight, ChevronDown} from 'lucide-react';
+import {ChevronDown} from 'lucide-react';
 import {NavigationMenu} from 'radix-ui';
 import {cn} from '~/lib/utils';
 
@@ -8,7 +9,7 @@ export type MegaItem = {
   title: string;
   blurb: string;
   url: string;
-  /** Category photo or service icon in a 16/10 frame. */
+  /** Category or service photo. */
   thumb?: React.ReactNode;
 };
 
@@ -33,6 +34,7 @@ export type MegaItem = {
 export function MegaMenuItem({
   label,
   href,
+  onOpen,
   featuredHeading,
   featured,
   restHeading,
@@ -44,6 +46,7 @@ export function MegaMenuItem({
 }: {
   label: string;
   href: string;
+  onOpen: (value: string) => void;
   featuredHeading: string;
   featured: MegaItem[];
   restHeading: string;
@@ -55,12 +58,27 @@ export function MegaMenuItem({
   /** Two-column compact list, for a long `rest` (Services has 13). */
   wideRest?: boolean;
 }) {
+  const content = useRef<HTMLDivElement>(null);
   return (
-    <NavigationMenu.Item>
+    <NavigationMenu.Item value={href}>
       <NavigationMenu.Trigger asChild>
         <Link
           to={href}
           prefetch="intent"
+          onKeyDown={(event) => {
+            // Enter follows the link. Radix handles ArrowDown only once the
+            // panel is open, so also provide a way in from a closed trigger.
+            if (
+              event.key !== 'ArrowDown' ||
+              event.currentTarget.getAttribute('aria-expanded') === 'true'
+            )
+              return;
+            event.preventDefault();
+            onOpen(href);
+            requestAnimationFrame(() =>
+              content.current?.querySelector<HTMLElement>('a[href]')?.focus(),
+            );
+          }}
           className={cn(
             'group inline-flex min-h-11 items-center gap-1 type-caption font-medium text-ink',
             'underline-offset-4 hover:underline data-[state=open]:underline',
@@ -75,7 +93,7 @@ export function MegaMenuItem({
         </Link>
       </NavigationMenu.Trigger>
 
-      <NavigationMenu.Content>
+      <NavigationMenu.Content ref={content}>
         <div
           className={cn(
             'container-page grid gap-x-12 gap-y-8 py-8',
@@ -91,14 +109,10 @@ export function MegaMenuItem({
               {featured.map((item) => (
                 <li key={item.key}>
                   <PanelLink to={item.url} className="group block">
-                    {/* The wrapper owns the ratio and the image fills it
-                        absolutely — letting the image size its own box made it
-                        collapse to its intrinsic pixels. */}
-                    <div
-                      className="media-frame relative bg-tile"
-                      style={{aspectRatio: '16 / 10'}}
-                    >
-                      {item.thumb ?? <ThumbFallback title={item.title} />}
+                    <div className="media-frame aspect-8/5 bg-tile">
+                      <div className="size-full motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:group-hover:scale-105 motion-safe:group-focus-visible:scale-105 motion-safe:group-active:scale-98">
+                        {item.thumb ?? <ThumbFallback title={item.title} />}
+                      </div>
                     </div>
                     <p className="mt-3 type-body-strong text-ink underline-offset-4 group-hover:underline">
                       {item.title}
@@ -150,12 +164,8 @@ export function MegaMenuItem({
             made that column outrun the left and left a band of dead space
             across the bottom of the panel. */}
         <div className="container-page flex flex-wrap items-center justify-between gap-x-10 gap-y-4 border-t border-hairline py-3">
-          <PanelLink
-            to={footerHref}
-            className="group inline-flex min-h-11 items-center gap-1.5 type-caption font-medium text-primary"
-          >
+          <PanelLink to={footerHref} className="link-line">
             {footerLabel}
-            <ArrowRight className="size-4 motion-safe:transition-transform duration-200 ease-out motion-safe:group-hover:translate-x-0.5" />
           </PanelLink>
           {aside}
         </div>
@@ -167,11 +177,8 @@ export function MegaMenuItem({
 /**
  * The same panel on mobile, as an in-place accordion inside the burger.
  *
- * Same content and the same order as the desktop panel — flagship items with
- * their pictures, then the compact list — because a phone visitor deciding
- * between magnetic track and a linear run needs the picture at least as much as
- * a desktop one. `<details>` supplies the disclosure semantics, keyboard
- * handling and no-JS reliability that a hand-rolled accordion only approximates.
+ * Put the index link first so a phone visitor can open it without scrolling
+ * past the entire service directory. Native details handles keyboard input.
  */
 export function MobileMegaSection({
   label,
@@ -199,18 +206,25 @@ export function MobileMegaSection({
       </summary>
 
       <ul className="list-none pb-4 motion-safe:animate-enter">
+        <li>
+          <Link
+            to={href}
+            prefetch="intent"
+            onClick={onNavigate}
+            className="flex min-h-11 items-center border-t border-white/8 py-3 type-body-strong text-white underline underline-offset-4"
+          >
+            {footerLabel}
+          </Link>
+        </li>
         {featured.map((item) => (
           <li key={item.key}>
             <Link
               to={item.url}
               prefetch="intent"
               onClick={onNavigate}
-              className="flex items-center gap-3.5 border-t border-white/8 py-3"
+              className="flex items-center gap-3.5 active:opacity-75 border-t border-white/8 py-3"
             >
-              <span
-                className="relative w-20 shrink-0 overflow-hidden rounded-sm bg-tile"
-                style={{aspectRatio: '16 / 10'}}
-              >
+              <span className="relative size-16 shrink-0 overflow-hidden rounded-sm bg-tile">
                 {item.thumb}
               </span>
               <span className="min-w-0">
@@ -218,7 +232,7 @@ export function MobileMegaSection({
                   {item.title}
                 </span>
                 {item.blurb ? (
-                  <span className="mt-0.5 block type-caption text-body-muted">
+                  <span className="mt-0.5 hidden type-caption text-body-muted sm:block">
                     {item.blurb}
                   </span>
                 ) : null}
@@ -233,23 +247,12 @@ export function MobileMegaSection({
               to={item.url}
               prefetch="intent"
               onClick={onNavigate}
-              className="block border-t border-white/8 py-3 type-body font-medium text-white"
+              className="block active:opacity-75 border-t border-white/8 py-3 type-body font-medium text-white"
             >
               {item.title}
             </Link>
           </li>
         ))}
-
-        <li>
-          <Link
-            to={href}
-            prefetch="intent"
-            onClick={onNavigate}
-            className="flex items-center gap-2 border-t border-white/8 py-3 type-body font-medium text-white"
-          >
-            {footerLabel} <ArrowRight aria-hidden className="size-4" />
-          </Link>
-        </li>
       </ul>
     </details>
   );

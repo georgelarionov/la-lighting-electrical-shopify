@@ -15,7 +15,6 @@ export const FTC_HANDLE = 'led-linear-eco-pendant';
 export const FTC_COPY = {
   eyebrow: 'ECO Series',
   title: '4 ft Linear LED Pendant',
-  catalogName: 'LED Linear ECO Pendant',
   seoTitle: '4 ft LED Linear Pendant Light | Dimmable, Black or White',
   seoDescription:
     'Hanging 4 ft LED light for desks, counters and conference tables. 3,000 lm, 0–10V dimmable, 3000K–4000K, black or white.',

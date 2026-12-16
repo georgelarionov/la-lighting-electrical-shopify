@@ -5,11 +5,10 @@ import {Check} from 'lucide-react';
 import {PROJECTS, getProject} from '~/lib/projects';
 import {getServiceEntry} from '~/lib/services-catalog';
 import {PageHeader} from '~/components/PageHeader';
-import {ProjectPhoto} from '~/components/ProjectPhoto';
+import {ProjectList} from '~/components/ProjectList';
 import {ProjectVideo} from '~/components/ProjectVideo';
 import {ProjectGallery} from '~/components/ProjectGallery';
 import {QuoteButton} from '~/components/QuoteButton';
-import {ArrowLink} from '~/components/ArrowLink';
 import {COMPANY_NAME} from '~/lib/site';
 
 export const meta: Route.MetaFunction = ({data, location}) => {
@@ -37,7 +36,10 @@ export async function loader({params}: Route.LoaderArgs) {
     })
     .filter((s): s is {handle: string; title: string} => s !== null);
 
-  const others = PROJECTS.filter((p) => p.handle !== project.handle).slice(0, 3);
+  const others = PROJECTS.filter((p) => p.handle !== project.handle).slice(
+    0,
+    3,
+  );
 
   return {project, services, others};
 }
@@ -59,15 +61,13 @@ export default function ProjectDetail() {
         description={project.summary}
       />
 
-      <div className="container-page">
-        <div className="overflow-hidden rounded-lg border border-hairline bg-parchment">
-          <ProjectVideo
-            image={project.image}
-            youtubeId={project.youtubeId}
-            alt={project.title}
-          />
+      {project.youtubeId && (
+        <div className="container-page pt-7">
+          <div className="media-frame">
+            <ProjectVideo youtubeId={project.youtubeId} alt={project.title} />
+          </div>
         </div>
-      </div>
+      )}
 
       <ProjectGallery handle={project.handle} />
 
@@ -75,7 +75,7 @@ export default function ProjectDetail() {
         <div className="grid gap-12 lg:grid-cols-[1fr_340px] lg:gap-16">
           {/* Main column */}
           <div>
-            <dl className="grid grid-cols-3 gap-4 border-b border-hairline pb-8">
+            <dl className="grid gap-4 sm:grid-cols-3 border-b border-hairline pb-8">
               {facts.map((fact) => (
                 <div key={fact.label}>
                   <dt className="type-caption text-ink-subtle">{fact.label}</dt>
@@ -88,7 +88,10 @@ export default function ProjectDetail() {
 
             <div className="mt-8 flex flex-col gap-4">
               {project.description.map((paragraph) => (
-                <p key={paragraph} className="type-lead text-ink-muted">
+                <p
+                  key={paragraph}
+                  className="type-body max-w-prose text-ink-muted"
+                >
                   {paragraph}
                 </p>
               ))}
@@ -117,10 +120,10 @@ export default function ProjectDetail() {
                 Planning something similar?
               </h2>
               <p className="type-caption mt-2 text-ink-muted">
-                Send your space and we’ll come back with a clear, no-obligation
-                estimate, usually within one business day.
+                Tell us about the space and the work you need for a free
+                estimate.
               </p>
-              <QuoteButton className="press mt-5 inline-flex h-12 w-full items-center justify-center rounded-sm bg-primary px-6 type-body-strong text-white transition-colors hover:bg-primary/90">
+              <QuoteButton className="button-primary mt-5 w-full">
                 Request a quote
               </QuoteButton>
             </div>
@@ -136,7 +139,7 @@ export default function ProjectDetail() {
                         prefetch="intent"
                         className="group flex items-center justify-between gap-3 py-3.5"
                       >
-                        <span className="type-body text-ink transition-colors group-hover:text-primary">
+                        <span className="type-body text-ink underline-offset-4 group-hover:underline">
                           {service.title}
                         </span>
                       </Link>
@@ -153,36 +156,11 @@ export default function ProjectDetail() {
           <div className="mt-16 border-t border-hairline pt-12 md:mt-20 md:pt-16">
             <div className="flex items-end justify-between gap-6">
               <h2 className="type-display-sm text-ink">More projects</h2>
-              <ArrowLink to="/projects" className="type-body shrink-0">
+              <Link to="/projects" className="link-line type-body shrink-0">
                 View all
-              </ArrowLink>
+              </Link>
             </div>
-            <div className="mt-8 grid gap-6 md:grid-cols-3">
-              {others.map((other) => (
-                <Link
-                  key={other.handle}
-                  to={`/projects/${other.handle}`}
-                  prefetch="intent"
-                  className="lift group flex flex-col overflow-hidden rounded-lg border border-hairline bg-canvas"
-                >
-                  <div className="img-zoom overflow-hidden">
-                    <ProjectPhoto
-                      image={other.image}
-                      alt={other.title}
-                      className="aspect-[5/3] w-full"
-                    />
-                  </div>
-                  <div className="p-5">
-                    <p className="type-fine text-ink-subtle">
-                      {other.location} · {other.year}
-                    </p>
-                    <h3 className="type-body-strong mt-1.5 text-ink transition-colors group-hover:text-primary">
-                      {other.title}
-                    </h3>
-                  </div>
-                </Link>
-              ))}
-            </div>
+            <ProjectList projects={others} />
           </div>
         ) : null}
       </div>

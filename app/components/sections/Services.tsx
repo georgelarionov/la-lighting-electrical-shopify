@@ -1,5 +1,4 @@
 import {Link} from 'react-router';
-import {ArrowRight} from 'lucide-react';
 import {ALS_HANDLE} from '~/lib/als';
 import {b2bLabel, useB2B} from '~/lib/b2b';
 import gym from '~/assets/resort-1.jpg?url';
@@ -44,11 +43,11 @@ export function Services({volume}: {volume: boolean}) {
             <section>
               <h3 className="type-tagline">Automatic volume pricing</h3>
               <p className="type-body mt-2 max-w-[45ch] text-ink-muted">
-                Volume discounts on ALS sections apply automatically in your
-                cart.
+                The 3D builder estimates your ALS volume discount as you add
+                sections.
               </p>
-              <Link to={`/products/${ALS_HANDLE}`} className="link-line">
-                Shop ALS sections <ArrowRight size={16} aria-hidden />
+              <Link to={`/products/${ALS_HANDLE}/design`} className="link-line">
+                Design an ALS layout
               </Link>
             </section>
           )}
@@ -61,11 +60,11 @@ export function Services({volume}: {volume: boolean}) {
             </p>
             {trade ? (
               <Link to="/collections" className="link-line">
-                Shop with trade pricing <ArrowRight size={16} aria-hidden />
+                Shop with trade pricing
               </Link>
             ) : (
               <a href="/account/login" className="link-line">
-                Sign in for trade pricing <ArrowRight size={16} aria-hidden />
+                Sign in for trade pricing
               </a>
             )}
           </section>

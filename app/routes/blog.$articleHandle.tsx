@@ -1,16 +1,12 @@
 import {useEffect, useState} from 'react';
 import {Link, useLoaderData} from 'react-router';
 import type {Route} from './+types/blog.$articleHandle';
-import {ChevronLeft, Clock, Check, ArrowRight} from 'lucide-react';
+import {Clock, Check} from 'lucide-react';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
 import {Reveal} from '~/components/Reveal';
 import {seo, SITE_URL, ORG_ID, ORG_LOGO} from '~/lib/seo';
 import {COMPANY_NAME} from '~/lib/site';
 import {categoryServiceHref} from '~/lib/blog';
-import bpHero from '~/assets/mp/bp-hero.jpg?url';
-import bpLayers from '~/assets/mp/bp-layers.jpg?url';
-import bpRetrofit from '~/assets/mp/bp-retrofit.jpg?url';
-import bpTitle24 from '~/assets/mp/bp-title24.jpg?url';
 import russAvatar from '~/assets/russ-avatar.jpg?url';
 
 // The blog's real author. When an article's Shopify author matches, the byline
@@ -65,7 +61,7 @@ const PLACEHOLDERS: Record<string, NormArticle> = {
     },
     dateISO: '2026-06-24',
     readMins: 6,
-    hero: bpHero,
+    hero: null,
     heroAlt: 'Color temperature in a workspace',
     description:
       'How warm or cool light changes focus, comfort, and how a room reads — and how to match color temperature to the task.',
@@ -114,7 +110,7 @@ const PLACEHOLDERS: Record<string, NormArticle> = {
     },
     dateISO: '2026-06-10',
     readMins: 5,
-    hero: bpRetrofit,
+    hero: null,
     heroAlt: 'LED retrofit in a commercial space',
     description:
       'Where the savings come from in a commercial LED retrofit, and how fast the upgrade returns its cost.',
@@ -157,7 +153,7 @@ const PLACEHOLDERS: Record<string, NormArticle> = {
     },
     dateISO: '2026-05-28',
     readMins: 4,
-    hero: bpTitle24,
+    hero: null,
     heroAlt: 'Reviewing lighting plans for code compliance',
     description:
       'A plain-language look at California’s Title 24 lighting rules and what they mean for a remodel.',
@@ -188,23 +184,6 @@ const PLACEHOLDERS: Record<string, NormArticle> = {
     ],
   },
 };
-
-/** Related cards (1:1 with the MagicPath design). */
-const RELATED: Array<{img: string; cat: string; t: string; to: string}> = [
-  {img: bpLayers, cat: 'Design', t: 'The three layers every room needs', to: '/blog'},
-  {
-    img: bpRetrofit,
-    cat: 'Energy',
-    t: 'LED retrofits that pay for themselves',
-    to: '/blog/led-retrofits-that-pay',
-  },
-  {
-    img: bpTitle24,
-    cat: 'Code',
-    t: 'What Title 24 means for your remodel',
-    to: '/blog/what-title-24-means',
-  },
-];
 
 export const meta: Route.MetaFunction = ({data, location}) => {
   const a = data?.article;
@@ -443,7 +422,7 @@ export default function Article() {
           prefetch="intent"
           className="press inline-flex items-center gap-1 text-[13px] text-ink-subtle transition-colors hover:text-ink"
         >
-          <ChevronLeft className="size-4" /> Back to the blog
+         Back to the blog
         </Link>
         <Reveal>
           <div className="mt-6 flex items-center gap-3 text-[12px] text-ink-subtle">
@@ -563,7 +542,7 @@ export default function Article() {
                 prefetch="intent"
                 className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-medium text-primary hover:underline"
               >
-                More about {author.name.split(' ')[0]} →
+                More about {author.name.split(' ')[0]}
               </Link>
             ) : null}
           </div>
@@ -586,41 +565,15 @@ export default function Article() {
               prefetch="intent"
               className="press mt-7 inline-flex h-12 items-center gap-2 rounded-sm bg-primary px-7 text-[14px] font-medium text-primary-foreground hover:bg-primary/90"
             >
-              Start my free lighting plan <ArrowRight className="h-4 w-4" />
+              Start my free lighting plan
             </Link>
           </Reveal>
         </div>
       </section>
 
-      {/* related */}
-      <section className="mx-auto max-w-[1280px] px-5 py-16 sm:px-8">
-        <h2 className="font-heading text-[24px] text-ink sm:text-[28px]">
-          Keep reading
-        </h2>
-        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-3">
-          {RELATED.map((r, i) => (
-            <Reveal key={r.t} delay={i * 60}>
-              <Link
-                to={r.to}
-                prefetch="intent"
-                className="lift group flex flex-col overflow-hidden rounded-lg border border-hairline bg-canvas"
-              >
-                <div className="img-zoom overflow-hidden" style={{aspectRatio: '11 / 6'}}>
-                  <img src={r.img} alt={r.t} className="h-full w-full object-cover" />
-                </div>
-                <div className="p-5">
-                  <span className="rounded-sm bg-parchment px-2 py-0.5 text-[11px] font-medium text-ink">
-                    {r.cat}
-                  </span>
-                  <h3 className="mt-3 font-heading text-[17px] leading-snug text-ink group-hover:text-primary">
-                    {r.t}
-                  </h3>
-                </div>
-              </Link>
-            </Reveal>
-          ))}
-        </div>
-      </section>
+      <div className="container-page py-10 text-center">
+        <Link to="/blog" className="link-line">Browse all articles</Link>
+      </div>
     </div>
   );
 }

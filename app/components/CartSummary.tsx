@@ -8,6 +8,8 @@ import {
 } from '@shopify/hydrogen';
 import {useEffect, useId, useRef, useState} from 'react';
 import {Link, type FetcherWithComponents} from 'react-router';
+import {useAside} from '~/components/Aside';
+import {cn} from '~/lib/utils';
 import {ALS_HANDLE, CONNECTORS} from '~/lib/als';
 import {parseTiers, tierFor, bulkUnit} from '~/lib/bulk';
 import {CONTACT} from '~/lib/site';
@@ -50,6 +52,9 @@ function missingAlsRate(cart: CartSummaryProps['cart']) {
 }
 
 export function CartSummary({cart, layout}: CartSummaryProps) {
+  const {close} = useAside();
+  const drawer = layout === 'aside';
+  const count = cart?.totalQuantity ?? 0;
   const summaryId = useId();
   const b2b = b2bLabel(useB2B());
   const missingRate = missingAlsRate(cart);
@@ -58,24 +63,43 @@ export function CartSummary({cart, layout}: CartSummaryProps) {
     <div
       data-cart-summary={layout}
       aria-labelledby={summaryId}
-      className="mt-8 rounded-lg border border-hairline bg-parchment p-4 sm:p-6 lg:mt-0"
+      className={
+        drawer
+          ? 'border-t border-hairline pt-4'
+          : 'rounded-lg bg-parchment p-5 sm:p-6'
+      }
     >
-      <h2 id={summaryId} className="type-body-strong text-ink">
+      <h2
+        id={summaryId}
+        className={drawer ? 'sr-only' : 'type-body-strong text-ink'}
+      >
         Order summary
       </h2>
       <dl
         role="group"
-        className="mt-5 flex items-center justify-between border-b border-hairline pb-5 type-body text-ink"
+        className={cn(
+          'type-body flex flex-wrap items-baseline justify-between gap-x-2 text-ink',
+          !drawer && 'mt-4 border-b border-hairline pb-4',
+        )}
       >
-        <dt className="text-ink-muted">Subtotal</dt>
-        <dd className="font-semibold tabular-nums">
-          {cart?.cost?.subtotalAmount?.amount ? (
+        <dt className="text-ink-muted">
+          Subtotal{drawer && ` (${count} ${count === 1 ? 'item' : 'items'})`}
+        </dt>
+        <dd aria-live="polite" className="type-body-strong tabular-nums">
+          {cart?.isOptimistic ? (
+            'Updating…'
+          ) : cart?.cost?.subtotalAmount?.amount ? (
             <Money data={cart?.cost?.subtotalAmount} />
           ) : (
             '-'
           )}
         </dd>
       </dl>
+      {!drawer && (
+        <p className="type-caption mt-3 text-ink-subtle">
+          Shipping and tax are calculated at checkout.
+        </p>
+      )}
       {missingRate ? (
         <p role="status" className="mt-3 type-caption text-ink">
           This subtotal doesn’t include the full ALS volume discount. Call{' '}
@@ -94,16 +118,39 @@ export function CartSummary({cart, layout}: CartSummaryProps) {
       {layout === 'page' ? (
         <CheckoutDetails cart={cart} />
       ) : (
-        // In the drawer the cart page leads. That is where the buyer's details
-        // are collected, so it is the path we want by default; the express jump
-        // straight to Shopify sits below it (see PageLayout).
-        <Link
-          to="/cart"
-          prefetch="intent"
-          className="button-primary mt-5 w-full"
-        >
-          View cart
-        </Link>
+        <div className="mt-4 flex flex-wrap gap-x-2 gap-y-1">
+          <Link
+            to="/cart"
+            prefetch="intent"
+            className="button-primary flex-1 whitespace-nowrap px-3"
+          >
+            View cart
+          </Link>
+          {cart?.isOptimistic ? (
+            <button
+              type="button"
+              disabled
+              className="button-secondary flex-1 whitespace-nowrap px-3"
+            >
+              Fast checkout
+            </button>
+          ) : cart?.checkoutUrl ? (
+            <a
+              href={cart.checkoutUrl}
+              target="_self"
+              className="button-secondary flex-1 whitespace-nowrap px-3"
+            >
+              Fast checkout
+            </a>
+          ) : null}
+          <button
+            type="button"
+            onClick={close}
+            className="link-line w-full text-ink-subtle hover:text-ink"
+          >
+            Continue shopping
+          </button>
+        </div>
       )}
     </div>
   );
@@ -145,7 +192,10 @@ function CheckoutDetails({
     >
       {(fetcher: FetcherWithComponents<CartQueryDataReturn>) => (
         <div className="flex flex-col gap-4 pt-5">
-          <p className="type-caption-strong text-ink">Your details</p>
+          <p className="type-caption-strong text-ink">
+            Your details{' '}
+            <span className="font-normal text-ink-subtle">(optional)</span>
+          </p>
           {/* Read by the /cart action alongside the buyer identity, so both
               land in a single request. */}
           <input type="hidden" name="customerName" value={name} />
@@ -172,7 +222,11 @@ function CheckoutDetails({
             onChange={setPhone}
             autoComplete="tel"
           />
-          <CheckoutHandoff fetcher={fetcher} checkoutUrl={cart?.checkoutUrl} />
+          <CheckoutHandoff
+            fetcher={fetcher}
+            checkoutUrl={cart?.checkoutUrl}
+            updating={cart?.isOptimistic}
+          />
         </div>
       )}
     </CartForm>
@@ -219,9 +273,11 @@ function DetailField({
 function CheckoutHandoff({
   fetcher,
   checkoutUrl,
+  updating,
 }: {
   fetcher: FetcherWithComponents<CartQueryDataReturn>;
   checkoutUrl?: string;
+  updating?: boolean;
 }) {
   const submitted = useRef(false);
   const pending = fetcher.state !== 'idle';
@@ -247,7 +303,7 @@ function CheckoutHandoff({
     <>
       <button
         type="submit"
-        disabled={pending || !checkoutUrl}
+        disabled={pending || updating || !checkoutUrl}
         aria-busy={pending}
         className="button-primary mt-1 w-full"
       >

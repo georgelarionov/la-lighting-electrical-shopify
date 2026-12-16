@@ -220,51 +220,29 @@ export default function App() {
 export function ErrorBoundary() {
   const error = useRouteError();
   const rootData = useRouteLoaderData<RootLoader>('root');
-  let errorMessage = 'Unknown error';
-  let errorStatus = 500;
-
-  if (isRouteErrorResponse(error)) {
-    errorMessage = error?.data?.message ?? error.data;
-    errorStatus = error.status;
-  } else if (error instanceof Error) {
-    errorMessage = error.message;
-  }
-
+  const errorStatus = isRouteErrorResponse(error) ? error.status : 500;
   const isNotFound = errorStatus === 404;
 
   const content = (
-    <div className="bg-canvas">
-      <div className="container-narrow flex min-h-[60vh] flex-col items-start justify-center py-20">
-        <p className="type-tagline text-primary">{errorStatus}</p>
-        <h1 className="type-display mt-3 text-balance text-ink">
-          {isNotFound ? 'This page moved or never existed.' : 'Something went wrong.'}
-        </h1>
-        <p className="type-body mt-4 max-w-xl text-ink-muted">
-          {isNotFound
-            ? 'The link may be broken or the page may have been removed. Head back to the catalog or start from the homepage.'
-            : 'An unexpected error occurred while loading this page. Please try again, or head back to the homepage.'}
-        </p>
-        {!isNotFound && errorMessage ? (
-          <pre className="mt-6 max-w-full overflow-x-auto rounded-[2px] border border-hairline bg-parchment p-4 type-caption text-ink-muted">
-            {errorMessage}
-          </pre>
-        ) : null}
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link
-            to="/"
-            className="inline-flex h-12 items-center justify-center rounded-[2px] bg-primary px-7 type-body-strong text-white transition-colors hover:bg-primary/90"
-          >
-            Back to home
-          </Link>
-          <Link
-            to="/collections"
-            className="inline-flex h-12 items-center justify-center rounded-[2px] border border-hairline px-7 type-body-strong text-ink transition-colors hover:border-ink"
-          >
-            Browse the catalog
-          </Link>
-        </div>
+    <section className="container-page flex min-h-[55svh] flex-col items-start justify-center py-section">
+      <h1 className="type-display">
+        {isNotFound ? 'Page not found' : 'We couldn’t load this page'}
+      </h1>
+      <p className="type-body mt-4 max-w-prose text-ink-muted">
+        {isNotFound
+          ? 'Check the address or browse lighting by category.'
+          : 'Try refreshing the page or return to the catalog.'}
+      </p>
+      <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2">
+        <Link to="/collections" className="button-primary">
+          Browse the catalog
+        </Link>
+        <Link to="/" className="link-line">
+          Back to home
+        </Link>
       </div>
-    </div>
+      <p className="type-caption mt-8 text-ink-subtle">Error {errorStatus}</p>
+    </section>
   );
 
   // Wrap in the global chrome (header + footer) when the root loader succeeded —

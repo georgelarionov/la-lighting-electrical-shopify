@@ -2,17 +2,7 @@ import {useState} from 'react';
 import {Form, Link, useActionData, useNavigation} from 'react-router';
 import type {Route} from './+types/contact';
 import {seo} from '~/lib/seo';
-import {
-  ArrowRight,
-  Phone,
-  Mail,
-  MapPin,
-  Clock,
-  ChevronDown,
-  CheckCircle2,
-} from 'lucide-react';
-import {Reveal} from '~/components/Reveal';
-import {Button} from '~/components/ui/button';
+import {ChevronDown, CheckCircle2} from 'lucide-react';
 import {SmsConsent} from '~/components/SmsConsent';
 import {COMPANY_NAME, CONTACT} from '~/lib/site';
 import {
@@ -26,7 +16,7 @@ export const meta: Route.MetaFunction = ({location}) => {
   return seo({
     title: `Contact | ${COMPANY_NAME}`,
     description:
-      'Tell us what you’re lighting and we’ll come back with a free plan and a clear, no-obligation estimate — usually within one business day.',
+      'Request a lighting plan, ask about an order or get directions to our Gardena showroom.',
     url: location.pathname,
   });
 };
@@ -54,177 +44,98 @@ export async function action({
   return {ok, errors};
 }
 
-const METHODS = [
-  {
-    icon: Phone,
-    t: 'Call us',
-    d: 'Mon – Fri, 8AM – 6PM PT.',
-    link: CONTACT.phoneDisplay,
-    href: CONTACT.phoneHref,
-  },
-  {
-    icon: Mail,
-    t: 'Chat to sales',
-    d: 'Project quotes, bulk orders, trade pricing.',
-    link: CONTACT.emailSales,
-    href: `mailto:${CONTACT.emailSales}`,
-  },
-  {
-    icon: Mail,
-    t: 'Customer service',
-    d: 'Questions about an order, product or spec.',
-    link: CONTACT.emailSupport,
-    href: `mailto:${CONTACT.emailSupport}`,
-  },
-  {
-    icon: MapPin,
-    t: 'Visit the showroom',
-    d: 'Showroom & warehouse, by appointment.',
-    link: 'Gardena, CA 90248',
-    href: '#map',
-  },
-];
-
-const FAQ = [
-  {
-    q: 'How fast will I hear back?',
-    a: 'We reply to most enquiries within one business day — often the same day if you reach us before mid-afternoon.',
-  },
-  {
-    q: 'Do you install, or just ship fixtures?',
-    a: 'Both. Our licensed C-10 crew installs across LA County, or we ship anywhere in the US for self-install.',
-  },
-  {
-    q: 'Is the quote really free?',
-    a: 'Yes. Send a floor plan or a few photos and you get a free photometric plan and a fixed, no-obligation quote.',
-  },
-  {
-    q: 'What areas do you serve?',
-    a: 'We design and supply nationwide, and install throughout Los Angeles County and the surrounding areas.',
-  },
-];
-
 const PROJECT_TYPES = [
   'Residential',
   'Retail',
-  'Hospitality / HoReCa',
+  'Hospitality',
   'Office / Commercial',
   'Other',
 ];
 
+const FAQ = [
+  {
+    q: 'What should I include in my request?',
+    a: 'Tell us where the project is, what you want to light and when you need it. If you have photos or a floor plan, include a link or email them to sales.',
+  },
+  {
+    q: 'Can I get a lighting plan?',
+    a: 'Yes. Send your room dimensions or a floor plan. We’ll recommend fixtures and show where to place them. The lighting plan is free.',
+  },
+  {
+    q: 'Can your team install the fixtures?',
+    a: 'Our C-10 licensed electricians install fixtures in Los Angeles County. Include your city and the work you need when you request a quote.',
+  },
+];
+
 export default function Contact() {
+  const [mapOpen, setMapOpen] = useState(false);
   return (
-    <div className="bg-canvas">
-      {/* header */}
-      <header className="border-b border-hairline">
-        <div className="container-page pt-12 pb-10 md:pt-16">
-          <Reveal>
-            <p className="type-eyebrow text-ink-subtle">Contact</p>
-            <h1 className="type-hero mt-3 max-w-2xl text-ink">
-              Let’s talk about your space.
-            </h1>
-            <p className="type-body mt-4 max-w-xl text-ink-muted">
-              Tell us what you’re lighting and we’ll come back with a free plan
-              and a clear, no-obligation estimate — usually within one business
-              day.
-            </p>
-          </Reveal>
-        </div>
-      </header>
-
-      {/* form + sidebar */}
-      <section className="container-page section-y">
-        <div className="grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-16">
-          <Reveal>
-            <ContactForm />
-          </Reveal>
-
-          <Reveal delay={80}>
-            <div className="flex flex-col gap-6">
-              <div className="rounded-lg border border-hairline bg-parchment p-6">
-                <h2 className="type-body-strong text-ink">Reach us directly</h2>
-                <div className="mt-4 flex flex-col divide-y divide-hairline">
+    <div className="container-page section-y">
+      <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-gutter">
+        <div className="min-w-0 lg:col-span-5">
+          <h1 className="type-display">Contact us</h1>
+          <p className="type-body mt-4 max-w-[42ch] text-ink-muted">
+            Talk to our Gardena team about fixtures, an installation or an
+            existing order.
+          </p>
+          <dl className="mt-6 divide-y divide-hairline">
+            {[
+              ['Call', CONTACT.phoneDisplay, CONTACT.phoneHref],
+              ['Sales', CONTACT.emailSales, `mailto:${CONTACT.emailSales}`],
+              [
+                'Order support',
+                CONTACT.emailSupport,
+                `mailto:${CONTACT.emailSupport}`,
+              ],
+            ].map(([label, text, href]) => (
+              <div
+                key={label}
+                className="py-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-3"
+              >
+                <dt className="type-caption text-ink-subtle">{label}</dt>
+                <dd className="min-w-0">
                   <a
-                    href={CONTACT.phoneHref}
-                    className="group flex items-center gap-3 py-3"
+                    href={href}
+                    className="link-line max-w-full wrap-anywhere text-left"
                   >
-                    <Phone className="size-4 text-ink-subtle" />
-                    <span className="type-caption-strong text-ink group-hover:text-primary">
-                      {CONTACT.phoneDisplay}
-                    </span>
+                    {text}
                   </a>
-                  <a
-                    href={`mailto:${CONTACT.emailSales}`}
-                    className="group flex items-center gap-3 py-3"
-                  >
-                    <Mail className="size-4 text-ink-subtle" />
-                    <span className="type-caption truncate text-ink-muted group-hover:text-primary">
-                      {CONTACT.emailSales}
-                    </span>
-                  </a>
-                  <div className="flex items-start gap-3 py-3">
-                    <MapPin className="mt-0.5 size-4 shrink-0 text-ink-subtle" />
-                    <span className="type-caption text-ink-muted">
-                      {CONTACT.addressLine1}
-                      <br />
-                      {CONTACT.addressLine2}
-                    </span>
-                  </div>
-                  <div className="flex items-start gap-3 py-3">
-                    <Clock className="mt-0.5 size-4 shrink-0 text-ink-subtle" />
-                    <span className="type-caption text-ink-muted">
-                      {CONTACT.hoursDisplay} PT
-                      <br />
-                      Weekends by appointment
-                    </span>
-                  </div>
-                </div>
+                </dd>
               </div>
-              <div className="rounded-lg bg-onyx p-6 text-white">
-                <p className="type-caption-strong">{CONTACT.licenseLine}</p>
-                <p className="type-caption mt-1.5 text-white/60">
-                  Fully licensed and insured. Every project documented for Title
-                  24 and inspection.
-                </p>
-              </div>
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* method cards */}
-      <section className="bg-parchment">
-        <div className="container-page section-y">
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {METHODS.map((m, i) => (
-              <Reveal key={m.t} delay={(i % 4) * 60}>
-                <a
-                  href={m.href}
-                  className="lift group flex h-full flex-col rounded-lg border border-hairline bg-canvas p-6"
-                >
-                  <span className="grid size-11 place-items-center rounded-sm border border-hairline bg-parchment">
-                    <m.icon className="size-5 text-ink" strokeWidth={1.6} />
-                  </span>
-                  <h3 className="type-body-strong mt-4 text-ink">{m.t}</h3>
-                  <p className="type-caption mt-1.5 flex-1 text-ink-muted">
-                    {m.d}
-                  </p>
-                  <span className="mt-3 inline-flex items-center gap-1.5 type-fine font-medium text-ink group-hover:text-primary">
-                    {m.link}
-                    <ArrowRight className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
-                  </span>
-                </a>
-              </Reveal>
             ))}
-          </div>
-        </div>
-      </section>
+          </dl>
 
-      {/* map / showroom — live Google Maps place embed (keyless) */}
-      <section id="map" className="scroll-mt-20 border-t border-hairline">
-        <div className="container-page section-y">
-          <div className="grid items-stretch gap-8 lg:grid-cols-[1.6fr_1fr] lg:gap-12">
-            <div className="min-h-[360px] overflow-hidden rounded-lg border border-hairline">
+          <section id="map" className="mt-5">
+            <h2 className="type-tagline">Gardena showroom</h2>
+            <address className="type-body mt-3 text-ink-muted not-italic">
+              {CONTACT.addressLine1}
+              <br />
+              {CONTACT.addressLine2}
+            </address>
+            <p className="type-caption mt-2 text-ink-muted">
+              {CONTACT.hoursDisplay} PT
+              <br />
+              Weekends by appointment
+            </p>
+            <div className="mt-1 flex flex-wrap gap-x-6">
+              <a
+                href={CONTACT.mapHref}
+                target="_blank"
+                rel="noreferrer"
+                className="link-line"
+              >
+                Get directions
+              </a>
+              <button
+                type="button"
+                className="link-line"
+                aria-expanded={mapOpen}
+                onClick={() => setMapOpen(!mapOpen)}
+              >
+                {mapOpen ? 'Hide map' : 'Show map'}
+              </button>
+            </div>
+            {mapOpen && (
               <iframe
                 title="Map to our Gardena showroom"
                 // Official Google Maps "Embed a map" code for our Google
@@ -232,50 +143,36 @@ export default function Contact() {
                 // pins the exact listing, keyless. Regenerate via Maps →
                 // Share → Embed a map if the listing location changes.
                 src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3220.935943529053!2d-118.27609222358689!3d33.902820022821885!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x80c2cb3eab554d11%3A0x237ddaa7659a2c7c!2sLos%20Angeles%20Lighting%20%26%20Electrical!5e0!3m2!1sen!2sus!4v1784401567292!5m2!1sen!2sus"
-                loading="lazy"
+                loading="eager"
                 referrerPolicy="no-referrer-when-downgrade"
-                className="h-full min-h-[360px] w-full"
+                className="aspect-video min-h-56 w-full rounded-lg border border-hairline"
                 style={{border: 0}}
               />
-            </div>
-            <div className="flex flex-col justify-center rounded-lg bg-parchment p-7">
-              <p className="type-eyebrow text-ink-subtle">Visit us</p>
-              <h2 className="type-display-sm mt-2 text-ink">Gardena showroom</h2>
-              <div className="mt-4 flex flex-col gap-2 type-caption text-ink-muted">
-                <span className="flex items-start gap-2.5">
-                  <MapPin className="mt-0.5 size-4 shrink-0" />{' '}
-                  {CONTACT.addressFull}
-                </span>
-                <span className="flex items-center gap-2.5">
-                  <Clock className="size-4 shrink-0" /> {CONTACT.hoursDisplay} PT
-                </span>
-              </div>
-              <a
-                href={CONTACT.mapHref}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-5 inline-flex h-11 w-fit items-center gap-2 rounded-sm bg-primary px-5 type-caption-strong text-primary-foreground transition-colors hover:bg-primary/90"
-              >
-                Get directions <ArrowRight className="size-4" />
-              </a>
-            </div>
-          </div>
+            )}
+          </section>
         </div>
-      </section>
+        <div className="min-w-0 lg:col-span-7">
+          <ContactForm />
+        </div>
+      </div>
 
-      {/* FAQ */}
-      <section className="container-narrow section-y">
-        <Reveal>
-          <p className="type-eyebrow text-center text-ink-subtle">
-            Before you ask
-          </p>
-          <h2 className="type-display mt-3 text-center text-ink">
-            Common questions
-          </h2>
-        </Reveal>
-        <div className="mt-10 flex flex-col divide-y divide-hairline border-y border-hairline">
-          {FAQ.map((f, i) => (
-            <FaqRow key={f.q} q={f.q} a={f.a} defaultOpen={i === 0} />
+      <section className="mt-section grid items-start gap-5 border-t border-hairline pt-section lg:grid-cols-12 lg:gap-gutter">
+        <h2 className="type-display-sm lg:col-span-5">Common questions</h2>
+        <div className="divide-y divide-hairline lg:col-span-7">
+          {FAQ.map(({q, a}) => (
+            <details key={q} className="group">
+              <summary className="type-body-strong flex min-h-14 list-none items-center justify-between gap-4 py-4 hover:text-ink-muted [&::-webkit-details-marker]:hidden">
+                {q}
+                <ChevronDown
+                  size={18}
+                  aria-hidden
+                  className="shrink-0 group-open:rotate-180 motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out"
+                />
+              </summary>
+              <p className="type-body max-w-prose pb-5 text-ink-muted motion-safe:animate-enter">
+                {a}
+              </p>
+            </details>
           ))}
         </div>
       </section>
@@ -294,12 +191,14 @@ function ContactForm() {
 
   if (actionData?.ok) {
     return (
-      <div className="flex min-h-[420px] flex-col items-center justify-center rounded-lg border border-hairline bg-parchment p-8 text-center">
-        <CheckCircle2 className="size-12 text-brand-green" strokeWidth={1.75} />
-        <h3 className="type-display-sm mt-5 text-ink">Thanks — we’ve got it</h3>
+      <div
+        role="status"
+        className="flex min-h-80 flex-col items-center justify-center rounded-lg bg-parchment p-8 text-center motion-safe:animate-enter"
+      >
+        <CheckCircle2 className="size-12 text-ink" strokeWidth={1.75} />
+        <h2 className="type-display-sm mt-5 text-ink">Request received</h2>
         <p className="type-body mt-3 max-w-sm text-ink-muted">
-          Your message is on its way to our team. We’ll reach out with next
-          steps, usually within one business day.
+          Thank you. Our team will contact you about your project.
         </p>
       </div>
     );
@@ -309,14 +208,20 @@ function ContactForm() {
     <Form
       method="post"
       replace
-      className="rounded-lg border border-hairline bg-parchment p-6 sm:p-8"
+      aria-busy={submitting}
+      className="border-t border-hairline pt-8 sm:rounded-lg sm:border-none sm:bg-parchment sm:p-8 lg:p-10"
     >
       <h2 className="type-display-sm text-ink">Request a free quote</h2>
       <p className="type-caption mt-1.5 text-ink-muted">
-        Fields marked with an asterisk are required.
+        Fields marked * and both consent boxes are required.
       </p>
       <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
-        <Field name="name" label="Full name *" placeholder="Jane Smith" error={errors?.name} />
+        <Field
+          name="name"
+          label="Full name *"
+          placeholder="Jane Smith"
+          error={errors?.name}
+        />
         <Field
           name="email"
           type="email"
@@ -324,7 +229,13 @@ function ContactForm() {
           placeholder="jane@company.com"
           error={errors?.email}
         />
-        <Field name="phone" type="tel" label="Phone" placeholder={CONTACT.phoneDisplay} error={errors?.phone} />
+        <Field
+          name="phone"
+          type="tel"
+          label="Phone"
+          placeholder={CONTACT.phoneDisplay}
+          error={errors?.phone}
+        />
         <div className="flex flex-col gap-2">
           <label htmlFor="c-type" className="type-caption-strong text-ink">
             Project type
@@ -351,25 +262,34 @@ function ContactForm() {
         <textarea
           id="c-msg"
           name="message"
-          rows={5}
+          rows={4}
+          required
+          aria-describedby={errors?.message ? 'c-msg-error' : undefined}
           placeholder="Tell us about the space, scope, and timeline"
           aria-invalid={Boolean(errors?.message)}
-          className="w-full rounded-sm border border-hairline bg-canvas px-3.5 py-2.5 type-body text-ink outline-none transition-colors focus:border-primary"
+          className="w-full rounded-sm border border-input bg-canvas px-3.5 py-2.5 type-body text-ink placeholder:text-ink-subtle aria-invalid:border-destructive"
         />
         {errors?.message ? (
-          <p className="type-caption text-destructive">{errors.message}</p>
+          <p
+            role="alert"
+            id="c-msg-error"
+            className="type-caption text-destructive"
+          >
+            {errors.message}
+          </p>
         ) : null}
       </div>
-      <label className="mt-5 flex items-start gap-3 type-caption text-ink-muted">
+      <label className="mt-5 flex min-h-11 items-start gap-3 type-caption text-ink-muted">
         <input
           type="checkbox"
           name="consent"
+          required
           checked={consent}
           onChange={(e) => setConsent(e.target.checked)}
-          className="mt-0.5 size-4 accent-[#3e6ae1]"
+          className="mt-0.5 size-4 shrink-0 accent-ink"
         />
         <span>
-          I agree to be contacted about my enquiry and accept the{' '}
+          I agree to be contacted about my inquiry and accept the{' '}
           <Link
             to="/privacy-policy"
             className="text-primary underline underline-offset-2"
@@ -384,18 +304,17 @@ function ContactForm() {
       ) : null}
       <SmsConsent
         id="c-sms"
-        className="mt-4"
+        className="mt-2"
         checked={smsConsent}
         onCheckedChange={setSmsConsent}
       />
-      <Button
+      <button
         type="submit"
         disabled={submitting || !consent || !smsConsent}
-        className="mt-6 h-12 w-full text-[15px] font-medium sm:w-auto sm:px-8"
+        className="button-primary mt-6 w-full sm:w-auto"
       >
         {submitting ? 'Sending…' : 'Send request'}
-        <ArrowRight className="size-4" />
-      </Button>
+      </button>
     </Form>
   );
 }
@@ -422,48 +341,22 @@ function Field({
         id={`c-${name}`}
         name={name}
         type={type}
+        required={name !== 'phone'}
+        autoComplete={name === 'phone' ? 'tel' : name}
+        aria-describedby={error ? `c-${name}-error` : undefined}
         placeholder={placeholder}
         aria-invalid={Boolean(error)}
-        className="field-input"
+        className="field-input aria-invalid:border-destructive"
       />
-      {error ? <p className="type-caption text-destructive">{error}</p> : null}
-    </div>
-  );
-}
-
-function FaqRow({
-  q,
-  a,
-  defaultOpen,
-}: {
-  q: string;
-  a: string;
-  defaultOpen?: boolean;
-}) {
-  const [open, setOpen] = useState(Boolean(defaultOpen));
-  return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="flex w-full items-center justify-between gap-4 py-5 text-left"
-      >
-        <span className="type-body-strong text-ink">{q}</span>
-        <ChevronDown
-          className={`size-5 shrink-0 text-ink-subtle transition-transform duration-300 ${
-            open ? 'rotate-180' : ''
-          }`}
-        />
-      </button>
-      <div
-        className="grid transition-all duration-300"
-        style={{gridTemplateRows: open ? '1fr' : '0fr'}}
-      >
-        <div className="overflow-hidden">
-          <p className="type-body pb-5 text-ink-muted">{a}</p>
-        </div>
-      </div>
+      {error ? (
+        <p
+          role="alert"
+          id={`c-${name}-error`}
+          className="type-caption text-destructive"
+        >
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

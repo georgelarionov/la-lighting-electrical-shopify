@@ -1,6 +1,6 @@
 import {Link} from 'react-router';
 import type {Route} from './+types/team.russ-oshkin';
-import {ArrowRight, ArrowUpRight, Phone, Check} from 'lucide-react';
+import {Phone, Check} from 'lucide-react';
 import {seo, SITE_URL} from '~/lib/seo';
 import {COMPANY_NAME, CONTACT} from '~/lib/site';
 import {Reveal} from '~/components/Reveal';
@@ -47,7 +47,7 @@ export default function RussOshkin() {
           prefetch="intent"
           className="type-caption inline-flex items-center gap-1 text-ink-subtle transition-colors hover:text-ink"
         >
-          ← About
+          About
         </Link>
 
         <div className="mt-6 grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
@@ -105,7 +105,7 @@ export default function RussOshkin() {
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <QuoteButton className="press inline-flex h-12 items-center gap-2 rounded-sm bg-primary px-6 type-body-strong text-white transition-colors hover:bg-primary/90">
-                Request a quote <ArrowRight className="size-4" />
+                Request a quote
               </QuoteButton>
               <a
                 href={CONTACT.phoneHref}
@@ -119,7 +119,7 @@ export default function RussOshkin() {
                 rel="noopener noreferrer"
                 className="press inline-flex h-12 items-center gap-2 rounded-sm border border-hairline px-5 type-body text-ink transition-colors hover:border-ink"
               >
-                <ArrowUpRight className="size-4" /> LinkedIn
+               LinkedIn
               </a>
             </div>
           </Reveal>

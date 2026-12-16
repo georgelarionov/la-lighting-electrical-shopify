@@ -8,12 +8,7 @@ import {Reveal} from '~/components/Reveal';
 import {COMPANY_NAME} from '~/lib/site';
 import {cn} from '~/lib/utils';
 import {categoryServiceHref} from '~/lib/blog';
-import blog1 from '~/assets/blog-1.jpg?url';
-import blog2 from '~/assets/blog-2.jpg?url';
-import blog3 from '~/assets/blog-3.jpg?url';
-import blog4 from '~/assets/blog-4.jpg?url';
-import blog5 from '~/assets/blog-5.jpg?url';
-import blog6 from '~/assets/blog-6.jpg?url';
+import installation from '~/assets/resort-3.jpg?url';
 import russAvatar from '~/assets/russ-avatar.jpg?url';
 
 export const meta: Route.MetaFunction = ({location}) => {
@@ -36,7 +31,6 @@ export async function loader({context}: Route.LoaderArgs) {
 }
 
 type Post = {
-  img?: string;
   image?: {
     url: string;
     altText?: string | null;
@@ -54,15 +48,6 @@ type Post = {
   read: string;
 };
 
-const FALLBACK: Post[] = [
-  {img: blog1, cat: 'Design', title: 'Choosing color temperature for a workspace', excerpt: 'How warm or cool light changes focus, comfort, and how a room reads — and where to land for an office, a shop, or a home.', author: 'Guy Hawkins', date: 'Jun 24, 2026', href: '/blog', read: '6 min'},
-  {img: blog2, cat: 'Energy', title: 'LED retrofits that pay for themselves', excerpt: 'Where the savings come from, and how fast a commercial retrofit returns on a schedule you can show on paper.', author: 'Jane Cooper', date: 'Jun 12, 2026', href: '/blog', read: '5 min'},
-  {img: blog3, cat: 'Code', title: 'What Title 24 means for your remodel', excerpt: 'A plain-language look at California’s lighting rules for remodels, and how to stay ahead of inspection.', author: 'Devon Lane', date: 'May 30, 2026', href: '/blog', read: '7 min'},
-  {img: blog4, cat: 'Design', title: 'The three layers every room needs', excerpt: 'Ambient, accent, and detail — how layering light makes a space feel finished instead of merely bright.', author: 'Guy Hawkins', date: 'May 18, 2026', href: '/blog', read: '4 min'},
-  {img: blog5, cat: 'How-to', title: 'Lighting controls, explained simply', excerpt: 'Dimmers, scenes, and sensors without the jargon — what actually earns its place on the wall.', author: 'Jane Cooper', date: 'Apr 29, 2026', href: '/blog', read: '5 min'},
-  {img: blog6, cat: 'Commercial', title: 'Designing light for the open office', excerpt: 'Even, glare-free light that follows the daylight and keeps people comfortable at the desk all day.', author: 'Devon Lane', date: 'Apr 15, 2026', href: '/blog', read: '6 min'},
-];
-
 const initials = (n: string) =>
   n
     .split(' ')
@@ -73,7 +58,12 @@ const initials = (n: string) =>
 const readTime = (html: string) =>
   Math.max(
     1,
-    Math.round(html.replace(/<[^>]+>/g, ' ').trim().split(/\s+/).length / 200),
+    Math.round(
+      html
+        .replace(/<[^>]+>/g, ' ')
+        .trim()
+        .split(/\s+/).length / 200,
+    ),
   );
 const fmtDate = (iso?: string | null) =>
   iso
@@ -92,7 +82,10 @@ function CategoryBadge({cat, className}: {cat: string; className?: string}) {
     <Link
       to={href}
       prefetch="intent"
-      className={cn(base, 'transition-colors hover:bg-ink hover:text-white')}
+      className={cn(
+        base,
+        'inline-flex min-h-11 items-center hover:bg-ink hover:text-white',
+      )}
     >
       {cat}
     </Link>
@@ -121,7 +114,13 @@ function AuthorMeta({
   return (
     <div className={cn('flex items-center gap-2.5', className)}>
       {post.authorHref ? (
-        <Link to={post.authorHref} prefetch="intent" aria-hidden tabIndex={-1}>
+        <Link
+          to={post.authorHref}
+          prefetch="intent"
+          aria-hidden
+          tabIndex={-1}
+          className="grid size-11 place-items-center"
+        >
           {avatar}
         </Link>
       ) : (
@@ -133,7 +132,7 @@ function AuthorMeta({
             <Link
               to={post.authorHref}
               prefetch="intent"
-              className="transition-colors hover:text-primary"
+              className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
             >
               {post.author}
             </Link>
@@ -150,22 +149,19 @@ function AuthorMeta({
 export default function Journal() {
   const {articles} = useLoaderData<typeof loader>();
 
-  const posts: Post[] = articles.length
-    ? articles.map((a) => ({
-        image: a.image,
-        cat: a.tags?.[0] ?? 'Article',
-        title: a.title,
-        excerpt: a.excerpt ?? '',
-        author: a.author?.name ?? 'LA Lighting Team',
-        authorPhoto:
-          a.author?.name === 'Russ Oshkin' ? russAvatar : undefined,
-        authorHref:
-          a.author?.name === 'Russ Oshkin' ? '/team/russ-oshkin' : undefined,
-        date: fmtDate(a.publishedAt),
-        href: `/blog/${a.handle}`,
-        read: `${readTime(a.contentHtml ?? '')} min`,
-      }))
-    : FALLBACK;
+  const posts: Post[] = articles.map((a) => ({
+    image: a.image,
+    cat: a.tags?.[0] ?? 'Article',
+    title: a.title,
+    excerpt: a.excerpt ?? '',
+    author: a.author?.name ?? 'LA Lighting Team',
+    authorPhoto: a.author?.name === 'Russ Oshkin' ? russAvatar : undefined,
+    authorHref:
+      a.author?.name === 'Russ Oshkin' ? '/team/russ-oshkin' : undefined,
+    date: fmtDate(a.publishedAt),
+    href: `/blog/${a.handle}`,
+    read: `${readTime(a.contentHtml ?? '')} min`,
+  }));
 
   const categories = useMemo(
     () => ['All', ...new Set(posts.map((p) => p.cat))],
@@ -181,8 +177,7 @@ export default function Journal() {
       <header className="border-b border-hairline">
         <div className="container-page pt-12 pb-10 md:pt-16">
           <Reveal>
-            <p className="type-eyebrow text-ink-subtle">Blog</p>
-            <h1 className="type-hero mt-3 max-w-2xl text-ink">
+            <h1 className="type-display max-w-2xl">
               Notes on light, energy &amp; code.
             </h1>
             <p className="type-body mt-4 max-w-xl text-ink-muted">
@@ -203,7 +198,7 @@ export default function Journal() {
                   type="button"
                   onClick={() => setTab(cat)}
                   className={cn(
-                    'press shrink-0 rounded-sm border px-4 py-2 type-caption font-medium transition-colors',
+                    'press min-h-11 shrink-0 rounded-sm border px-4 py-2 type-caption font-medium',
                     tab === cat
                       ? 'border-ink bg-ink text-white'
                       : 'border-hairline bg-canvas text-ink hover:border-ink/40',
@@ -214,6 +209,15 @@ export default function Journal() {
               ))}
             </div>
           </Reveal>
+        )}
+
+        {posts.length === 0 && (
+          <p className="type-body">
+            No articles are available right now.{' '}
+            <Link to="/projects" className="link-line">
+              Explore lighting projects
+            </Link>
+          </p>
         )}
 
         {/* featured */}
@@ -228,7 +232,11 @@ export default function Journal() {
                 className="img-zoom block overflow-hidden md:order-2"
                 style={{aspectRatio: '16 / 10'}}
               >
-                <PostImage post={featured} eager className="h-full w-full object-cover" />
+                <PostImage
+                  post={featured}
+                  eager
+                  className="h-full w-full object-cover"
+                />
               </Link>
               <div className="flex flex-col justify-center p-7 sm:p-10 md:order-1 md:h-0 md:min-h-full md:overflow-hidden">
                 <div className="flex items-center gap-3 type-fine text-ink-subtle">
@@ -241,7 +249,7 @@ export default function Journal() {
                   <Link
                     to={featured.href}
                     prefetch="intent"
-                    className="transition-colors hover:text-primary"
+                    className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
                   >
                     {featured.title}
                   </Link>
@@ -288,7 +296,7 @@ export default function Journal() {
                     <Link
                       to={p.href}
                       prefetch="intent"
-                      className="transition-colors hover:text-primary"
+                      className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
                     >
                       {p.title}
                     </Link>
@@ -308,35 +316,6 @@ export default function Journal() {
               </div>
             </Reveal>
           ))}
-        </div>
-      </section>
-
-      {/* newsletter band */}
-      <section className="bg-parchment">
-        <div className="container-page section-y text-center">
-          <Reveal className="mx-auto flex max-w-xl flex-col items-center">
-            <h2 className="type-display-sm text-ink">
-              Get new posts in your inbox.
-            </h2>
-            <p className="type-body mt-3 max-w-md text-ink-muted">
-              A short note when we publish — lighting, energy and code, no
-              filler.
-            </p>
-            <form
-              onSubmit={(e) => e.preventDefault()}
-              className="mt-6 flex w-full max-w-md flex-col gap-3 sm:flex-row"
-            >
-              <input
-                type="email"
-                required
-                placeholder="Your email address"
-                className="field-input h-12"
-              />
-              <button className="press h-12 shrink-0 rounded-sm bg-primary px-7 type-caption-strong text-primary-foreground transition-colors hover:bg-primary/90">
-                Subscribe
-              </button>
-            </form>
-          </Reveal>
         </div>
       </section>
     </div>
@@ -365,8 +344,8 @@ function PostImage({
   }
   return (
     <img
-      src={post.img}
-      alt={post.title}
+      src={installation}
+      alt="Lighting at The Resort, Playa Vista"
       loading={eager ? 'eager' : 'lazy'}
       className={className}
     />

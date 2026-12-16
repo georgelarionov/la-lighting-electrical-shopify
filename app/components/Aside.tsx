@@ -108,7 +108,7 @@ export function Aside({
         aria-label="Dismiss panel"
         tabIndex={-1}
         onClick={close}
-        className="absolute inset-0 h-full w-full cursor-default"
+        className="absolute inset-0 h-full w-full"
       />
     </dialog>
   );

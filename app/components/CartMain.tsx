@@ -64,19 +64,24 @@ export function CartMain({layout, cart: originalCart}: CartMainProps) {
   );
 
   return (
-    <section aria-label={layout === 'page' ? 'Cart page' : 'Cart drawer'}>
+    <section
+      aria-label={layout === 'page' ? 'Cart page' : 'Cart drawer'}
+      className={layout === 'aside' ? 'h-full' : undefined}
+    >
       <CartEmpty hidden={linesCount} layout={layout} />
       {cartHasItems ? (
         layout === 'page' ? (
-          <div className="grid gap-10 lg:grid-cols-[1fr_360px] lg:gap-14">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-14">
             <div>{lines}</div>
             <div className="lg:sticky lg:top-24 lg:self-start">
               <CartSummary cart={cart} layout={layout} />
             </div>
           </div>
         ) : (
-          <div className="flex flex-col">
-            {lines}
+          <div className="flex h-full flex-col">
+            <div className="min-h-40 flex-1 overflow-y-auto overscroll-contain py-1.5">
+              {lines}
+            </div>
             <CartSummary cart={cart} layout={layout} />
           </div>
         )

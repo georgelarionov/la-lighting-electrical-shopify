@@ -1,9 +1,13 @@
 import {Link} from 'react-router';
 import {ALS_HANDLE} from '~/lib/als';
 import {B2BMoney} from '~/lib/b2b';
-import type {CatalogProduct} from '~/lib/catalog';
+import {
+  ALS_CARD_DETAIL,
+  productCardUrl,
+  type CatalogProduct,
+} from '~/lib/catalog';
 import {FTC_HANDLE} from '~/lib/ftc';
-import {CatalogImage} from './CatalogImage';
+import {ProductCardMedia} from './CatalogImage';
 
 /** Keep the connector's distinguishing shape and mounting type visible on phones. */
 function cardCopy(product: CatalogProduct) {
@@ -17,12 +21,11 @@ function cardCopy(product: CatalogProduct) {
     };
   }
 
-  const format =
-    product.handle === ALS_HANDLE
-      ? 'Linkable'
-      : product.handle === FTC_HANDLE
-        ? 'Standalone'
-        : '';
+  if (product.handle === ALS_HANDLE) {
+    return {title: product.title, detail: ALS_CARD_DETAIL};
+  }
+
+  const format = product.handle === FTC_HANDLE ? 'Standalone' : '';
   const finish = product.finish.join(' / ');
   const temperature =
     product.cct.length > 1
@@ -63,21 +66,17 @@ export function ProductGrid({
         return (
           <li key={product.id} className="flex min-w-0 flex-col wrap-anywhere">
             <Link
-              to={`/products/${product.handle}`}
+              to={productCardUrl(product.handle)}
               prefetch="intent"
               className="group flex flex-1 flex-col rounded-lg"
             >
-              <div className="media-frame aspect-square w-full bg-tile md:max-h-[44svh]">
-                <div className="size-full motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:group-hover:scale-105 motion-safe:group-focus-visible:scale-105 motion-safe:group-active:scale-98">
-                  <CatalogImage
-                    handle={product.handle}
-                    image={product.featuredImage}
-                    alt=""
-                    sizes={sizes}
-                    loading={!home && index < 2 ? 'eager' : 'lazy'}
-                  />
-                </div>
-              </div>
+              <ProductCardMedia
+                className="md:max-h-[44svh]"
+                handle={product.handle}
+                image={product.featuredImage}
+                sizes={sizes}
+                loading={!home && index < 2 ? 'eager' : 'lazy'}
+              />
               <h3 className="type-body mt-3 line-clamp-3 text-ink underline-offset-4 group-hover:underline md:mt-4 md:text-lead">
                 {title}
               </h3>

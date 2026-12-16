@@ -208,13 +208,21 @@
     @apply outline-2 outline-offset-2 outline-ring;
   }
 
-  /* Tailwind v4's preflight leaves buttons on the arrow cursor; anything
-     clickable gets the hand, site-wide. */
-  select:not(:disabled),
-  summary,
-  button:not(:disabled),
-  [role='button']:not([aria-disabled='true']) {
+  /* Reapply the hand after preflight, including both halves of native controls. */
+  :where(
+    a[href], button, summary, select, label[for],
+    [role='button'], [role='tab'], [role='checkbox'], [role='radio'], [role='slider'],
+    input:is([type='button'], [type='submit'], [type='reset'], [type='checkbox'],
+      [type='radio'], [type='range'], [type='file']),
+    label:has(select, input:is([type='checkbox'], [type='radio'], [type='range'],
+      [type='file'], [type='number']), [role='checkbox'])
+  ),
+  input::file-selector-button {
     cursor: pointer;
+  }
+  :disabled, [aria-disabled='true'], label:has(:disabled),
+  input:disabled::file-selector-button {
+    cursor: not-allowed !important;
   }
 }
 
@@ -394,7 +402,7 @@
       max-height: 68svh;
     }
   }
-  /* Neutral light for the two configurator renders only. Photographs keep
+  /* Neutral light for the configurator renders only. Photographs keep
      the actual color of the installation. */
   .als-stage {
     background: color-mix(in srgb, var(--ink-muted-80) 22%, var(--ink));
@@ -632,44 +640,24 @@
   font-variant-numeric: tabular-nums;
 }
 
-.reveal {
-  opacity: 0;
-  transform: translateY(16px);
-  transition:
-    opacity 0.7s var(--ease-out),
-    transform 0.7s var(--ease-out);
-  will-change: opacity, transform;
-}
-.reveal.in {
-  opacity: 1;
-  transform: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .lift {
-    transition:
-      transform 350ms var(--ease-out),
-      box-shadow 350ms var(--ease-out);
-  }
-  .lift:hover {
-    transform: translateY(-4px);
-  }
-  .img-zoom img {
-    transition: transform 700ms var(--ease-out);
-  }
-  .img-zoom:hover img {
-    transform: scale(1.04);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: no-preference) {
   .reveal {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
+    transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
   }
-  .img-zoom img {
-    transition: none !important;
+  .reveal.waiting {
+    opacity: .75;
+    transform: translateY(6px);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .lift, .img-zoom img {
+      transition: transform 200ms var(--ease-out);
+    }
+    .lift:hover {
+      transform: translateY(-2px);
+    }
+    .img-zoom:hover img {
+      transform: scale(1.025);
+    }
   }
 }
 
@@ -700,53 +688,9 @@
     transform: translateY(0);
   }
 }
-.fade-up {
-  opacity: 0;
-  animation: fadeUp 520ms var(--ease-out) forwards;
-}
-@keyframes checkPop {
-  0% {
-    transform: scale(0);
-  }
-  60% {
-    transform: scale(1.2);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-.check-pop {
-  animation: checkPop 320ms var(--ease-out);
-}
-@keyframes ringPulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(62, 106, 225, 0.45);
-  }
-  70% {
-    box-shadow: 0 0 0 16px rgba(62, 106, 225, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(62, 106, 225, 0);
-  }
-}
-.ring-pulse {
-  animation: ringPulse 1600ms var(--ease-out) infinite;
-}
-/* ECO PDP simulator: a hotspot fact settles in from a slight blur. */
-@keyframes spotIn {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-    filter: blur(4px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: no-preference) {
   .fade-up {
-    opacity: 1 !important;
-    animation: none !important;
-  }
-  .ring-pulse {
-    animation: none !important;
+    animation: fadeUp 200ms var(--ease-out) backwards;
   }
 }
 
@@ -788,21 +732,14 @@
   }
   /* The chat bubble moves into the visualizer pill's spot — pill steps aside. */
   html[data-buybar] .viz-pill {
-    display: none;
-  }
-  /* Phones: no "Hey there!" greeting card next to the bubble — it lands on
-     the page's own controls (ALS configurator Next/Back). Chat still opens. */
-  @media (max-width: 1023px) {
-    html[data-buybar] #zs-fl-tip {
-      display: none !important;
-    }
-  }
-  /* Keep chat available without obscuring cards or quote controls. */
-  html:has([data-home-hero], [data-catalog], [data-visualizer], [data-als-design], [data-product-page], [data-eco], [data-cart-summary=page]) #zs-fl-tip,
-  html:has([aria-modal='true'], [data-slot='sheet-content'], [data-als-design]) #zsiq_float {
     display: none !important;
   }
-  html:has([data-home-hero], [data-catalog], [data-visualizer], [data-als-design], [data-product-page], [data-eco], [data-cart-summary=page]) #zsiq_float {
+  /* Keep the launcher clear of overlays and use the same ink on every route. */
+  #zs-fl-tip,
+  html:has(dialog.shell-dialog[open], [aria-modal='true'], [data-slot='sheet-content'], [data-als-design]) :is(#zsiq_float, .viz-pill) {
+    display: none !important;
+  }
+  #zsiq_float {
     background-color: var(--ink) !important;
   }
 }

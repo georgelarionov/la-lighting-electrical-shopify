@@ -3,7 +3,7 @@ import {useLoaderData, Link, useNavigate} from 'react-router';
 import type {Route} from './+types/products.$handle';
 import {seo} from '~/lib/seo';
 import {LISTING_FRAGMENT} from '~/lib/fragments';
-import {isListed} from '~/lib/catalog';
+import {isListed, productCardTitle, productCardUrl} from '~/lib/catalog';
 import {B2BMoney, b2bPrice, useB2B} from '~/lib/b2b';
 import {
   getSelectedProductOptions,
@@ -22,7 +22,6 @@ import type {ProductFragment} from 'storefrontapi.generated';
 import {AddToCartButton} from '~/components/AddToCartButton';
 import {useAside} from '~/components/Aside';
 import {
-  ArrowRight,
   ChevronDown,
   ChevronRight,
   Download,
@@ -31,7 +30,10 @@ import {
   X,
 } from 'lucide-react';
 import {cardImage} from '~/lib/catalog-media';
-import {CatalogImage} from '~/components/catalog/CatalogImage';
+import {
+  ConfiguratorHint,
+  ProductCardMedia,
+} from '~/components/catalog/CatalogImage';
 import {useSectionEnter} from '~/lib/useSectionEnter';
 import {useAlsCartSections} from '~/lib/useAlsCartSections';
 import {parseTiers, tierFor, bulkUnit} from '~/lib/bulk';
@@ -386,7 +388,7 @@ function ProductPage() {
 
   const designLink = (
     <Link to={design} prefetch="intent" className="button-primary w-full">
-      Design in 3D <ArrowRight size={17} aria-hidden />
+      Design in 3D
     </Link>
   );
   const buy =
@@ -759,22 +761,18 @@ function ProductPage() {
               <Link
                 key={p.id}
                 className="group min-w-0 rounded-lg"
-                to={`/products/${p.handle}`}
+                to={productCardUrl(p.handle)}
                 prefetch="intent"
               >
-                <div className="media-frame aspect-square bg-tile">
-                  <div className="size-full motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:group-hover:scale-105">
-                    <CatalogImage
-                      handle={p.handle}
-                      image={p.featuredImage}
-                      alt=""
-                      sizes="(min-width: 768px) 23vw, 46vw"
-                    />
-                  </div>
-                </div>
+                <ProductCardMedia
+                  handle={p.handle}
+                  image={p.featuredImage}
+                  sizes="(min-width: 768px) 23vw, 46vw"
+                />
                 <h3 className="type-body mt-3 wrap-anywhere underline-offset-4 group-hover:underline">
-                  {p.title}
+                  {productCardTitle(p)}
                 </h3>
+                <ConfiguratorHint handle={p.handle} />
                 {!p.tags.includes('quote-only') && (
                   <p className="type-caption mt-1 tabular-nums text-ink-muted">
                     {Number(p.priceRange.maxVariantPrice.amount) >
@@ -959,7 +957,7 @@ function Gallery({
             type="button"
             aria-label={`Enlarge image of ${frame.alt}`}
             onClick={() => dialog.current?.showModal()}
-            className="group relative block size-full cursor-zoom-in focus-visible:-outline-offset-4"
+            className="group relative block size-full focus-visible:-outline-offset-4"
           >
             <img
               key={frame.src}

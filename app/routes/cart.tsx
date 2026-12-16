@@ -5,13 +5,17 @@ import {CartForm} from '@shopify/hydrogen';
 import type {CartUpsellItemFragment} from 'storefrontapi.generated';
 import {AddToCartButton} from '~/components/AddToCartButton';
 import {CartMain} from '~/components/CartMain';
-import {CatalogImage} from '~/components/catalog/CatalogImage';
+import {
+  ConfiguratorHint,
+  ProductCardMedia,
+} from '~/components/catalog/CatalogImage';
 import {PageHeader} from '~/components/PageHeader';
 import {COMPANY_NAME} from '~/lib/site';
 import {seo} from '~/lib/seo';
 import {attachCustomerToCart} from '~/lib/b2b.server';
-import {B2BMoney} from '~/lib/b2b';
-import {isListed} from '~/lib/catalog';
+import {VariantPrice} from '~/components/catalog/VariantPrice';
+import {ALS_HANDLE} from '~/lib/als';
+import {isListed, productCardTitle, productCardUrl} from '~/lib/catalog';
 import {LISTING_FRAGMENT} from '~/lib/fragments';
 
 export const meta: Route.MetaFunction = ({location}) => {
@@ -197,12 +201,11 @@ export default function Cart() {
         back={{to: '/collections', label: 'Continue shopping'}}
         title="Your cart"
         description={
-          count > 0
-            ? `${count} ${count === 1 ? 'item' : 'items'} — nothing is charged until checkout.`
-            : undefined
+          count > 0 ? `${count} ${count === 1 ? 'item' : 'items'}` : undefined
         }
+        border={false}
       />
-      <div className="container-page section-y">
+      <div className="container-page pb-section">
         <CartMain layout="page" cart={cart} />
       </div>
       <CartRecommendations
@@ -232,55 +235,66 @@ function CartRecommendations({
   if (products.length === 0) return null;
   return (
     <section className="border-t border-hairline bg-parchment">
-      <div className="container-page section-y">
+      <div
+        className={`container-page section-y ${products.length <= 2 ? 'lg:grid lg:grid-cols-2 lg:gap-x-6' : ''}`}
+      >
         <h2 className="type-display-sm text-ink">{heading}</h2>
-        <ul className="mt-8 grid list-none grid-cols-2 gap-x-5 gap-y-9 lg:grid-cols-4">
+        <ul
+          className={`mt-8 grid list-none grid-cols-2 gap-x-5 gap-y-9 ${products.length <= 2 ? 'lg:mt-0' : 'lg:grid-cols-4'}`}
+        >
           {products.map((p) => (
-            <li key={p.id} className="flex flex-col">
+            <li key={p.id} className="flex min-w-0 flex-col wrap-anywhere">
               <Link
-                to={`/products/${p.handle}`}
+                to={productCardUrl(p.handle)}
                 prefetch="intent"
                 className="group mb-auto block"
               >
-                <div className="aspect-square overflow-hidden rounded-lg bg-tile">
-                  <CatalogImage
-                    handle={p.handle}
-                    image={p.featuredImage}
-                    alt={p.title}
-                    sizes="(min-width: 1024px) 22vw, 45vw"
-                  />
-                </div>
-                <h3 className="mt-3 type-caption-strong text-ink underline-offset-4 group-hover:underline">
-                  {p.title}
-                </h3>
-                {p.variant.title !== 'Default Title' && (
-                  <p className="mt-1 type-caption text-ink-subtle">
-                    {p.variant.title}
-                  </p>
-                )}
-              </Link>
-              <div className="mt-2 flex flex-wrap gap-2 type-caption-strong text-ink">
-                <B2BMoney
-                  data={p.variant.price}
-                  prices={p.variant.b2bPrices?.value}
+                <ProductCardMedia
+                  handle={p.handle}
+                  image={p.featuredImage}
+                  sizes="(min-width: 1024px) 22vw, 45vw"
                 />
-              </div>
+                <h3 className="mt-3 type-caption-strong text-ink underline-offset-4 group-hover:underline">
+                  {productCardTitle(p)}
+                </h3>
+                <ConfiguratorHint handle={p.handle} />
+                {p.handle !== ALS_HANDLE &&
+                  p.variant.title !== 'Default Title' && (
+                    <p className="mt-1 type-caption text-ink-subtle">
+                      {p.variant.title}
+                    </p>
+                  )}
+              </Link>
+              <VariantPrice
+                handle={p.handle}
+                variant={p.variant}
+                className="mt-2"
+              />
               <div className="mt-3">
-                <AddToCartButton
-                  lines={[
-                    {
-                      merchandiseId: p.variant.id,
-                      quantity: 1,
-                      // useOptimisticCart needs the variant itself to render
-                      // the pending line; without it Hydrogen logs on every add.
-                      selectedVariant: p.variant,
-                    },
-                  ]}
-                  disabled={!p.variant.availableForSale}
-                  className="h-11 w-full rounded-sm px-4 type-caption-strong sm:w-full"
-                >
-                  {p.variant.availableForSale ? 'Add to cart' : 'Sold out'}
-                </AddToCartButton>
+                {p.handle === ALS_HANDLE ? (
+                  <Link
+                    className="button-primary w-full"
+                    to={productCardUrl(p.handle)}
+                  >
+                    Design in 3D
+                  </Link>
+                ) : (
+                  <AddToCartButton
+                    lines={[
+                      {
+                        merchandiseId: p.variant.id,
+                        quantity: 1,
+                        // useOptimisticCart needs the variant itself to render
+                        // the pending line; without it Hydrogen logs on every add.
+                        selectedVariant: p.variant,
+                      },
+                    ]}
+                    disabled={!p.variant.availableForSale}
+                    className="h-11 w-full rounded-sm px-4 type-caption-strong sm:w-full"
+                  >
+                    {p.variant.availableForSale ? 'Add to cart' : 'Sold out'}
+                  </AddToCartButton>
+                )}
               </div>
             </li>
           ))}

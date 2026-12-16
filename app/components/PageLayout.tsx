@@ -1,6 +1,5 @@
 import {Await, Link} from 'react-router';
 import {Suspense, useEffect, useId, useState} from 'react';
-import {useOptimisticCart} from '@shopify/hydrogen';
 import type {CartApiQueryFragment, NavQuery} from 'storefrontapi.generated';
 import {Aside, useAside} from '~/components/Aside';
 import {QuoteAside} from '~/components/QuoteAside';
@@ -79,44 +78,10 @@ function CartAside({cart}: {cart: PageLayoutProps['cart']}) {
             </p>
           }
         >
-          {(cart) => <CartDrawerBody cart={cart} />}
+          {(cart) => <CartMain cart={cart} layout="aside" />}
         </Await>
       </Suspense>
     </Aside>
-  );
-}
-
-function CartDrawerBody({cart}: {cart: CartApiQueryFragment | null}) {
-  const {close} = useAside();
-  const optimistic = useOptimisticCart(cart);
-  if (!optimistic?.totalQuantity) {
-    return <CartMain cart={cart} layout="aside" />;
-  }
-  return (
-    <>
-      <CartMain cart={cart} layout="aside" />
-      <div className="mt-6 flex flex-col gap-3 border-t border-hairline pt-6">
-        {/* Skips the cart page entirely. Named for what it does — the buyer
-            details step lives on the cart page, so this is the shortcut past
-            it, not the same button under another word. */}
-        {optimistic?.checkoutUrl ? (
-          <a
-            href={optimistic.checkoutUrl}
-            target="_self"
-            className="button-secondary"
-          >
-            Fast checkout
-          </a>
-        ) : null}
-        <button
-          type="button"
-          onClick={close}
-          className="link-line text-ink-subtle hover:text-ink"
-        >
-          Continue shopping
-        </button>
-      </div>
-    </>
   );
 }
 
@@ -150,13 +115,28 @@ function SearchAside() {
         </SearchFormPredictive>
 
         <SearchResultsPredictive>
-          {({items, total, term, state, closeSearch}) => {
+          {({items, total, term, state, closeSearch, error}) => {
             const {articles, collections, pages, products, queries} = items;
 
             if (state === 'loading' && term.current) {
               return (
                 <div role="status" className="type-caption text-ink-subtle">
                   Searching…
+                </div>
+              );
+            }
+
+            if (error) {
+              return (
+                <div role="alert" className="type-caption">
+                  <p>{error}</p>
+                  <Link
+                    className="link-line"
+                    to="/collections"
+                    onClick={closeSearch}
+                  >
+                    Browse all lighting
+                  </Link>
                 </div>
               );
             }

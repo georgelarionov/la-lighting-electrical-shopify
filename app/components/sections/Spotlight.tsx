@@ -1,12 +1,13 @@
 import {useEffect, useRef, useState} from 'react';
 import {Link} from 'react-router';
-import {ArrowRight, Pause, Play, RectangleHorizontal} from 'lucide-react';
+import {Pause, Play} from 'lucide-react';
 import {Compare} from '~/components/Compare';
 import {ALS_HANDLE} from '~/lib/als';
 import {cn} from '~/lib/utils';
 import lobby from '~/assets/resort-6.jpg?url';
 import systemView from '~/assets/home/als-band.jpg?url';
 import rectangle from '~/assets/home/als-band-sq.jpg?url';
+import customLayout from '~/assets/home/als-custom.jpg?url';
 import tee from '~/assets/home/als-t-slide.jpg?url';
 import installation from '~/assets/resort-4.jpg?url';
 import before from '~/assets/ftc/sim-room.jpg?url';
@@ -140,7 +141,6 @@ export function HomeHero() {
                 className="button-primary mt-5 min-h-12 border-white/50 focus-visible:outline-white md:mt-7"
               >
                 {slide.action}
-                <ArrowRight size={17} aria-hidden />
               </Link>
             </div>
           </div>
@@ -211,19 +211,28 @@ const layouts = [
     id: 'rectangle',
     label: 'Rectangle',
     image: rectangle,
+    caption: 'Size each side in 2 ft steps. Four L connectors close the loop.',
     alt: 'An 8 by 4 ft rectangle of suspended ALS linear lights',
   },
   {
     id: 't',
     label: 'T-shape',
     image: tee,
+    caption: 'Adjust the crossbar and stem around one T connector.',
     alt: 'A suspended ALS T with an 8 ft crossbar and a 4 ft stem',
+  },
+  {
+    id: 'custom',
+    label: 'Custom shape',
+    image: customLayout,
+    caption: 'Draw on a 2 ft grid. We list every section and connector.',
+    alt: 'Two square bays of ALS lighting with a 2 ft branch at the center',
   },
 ] as const;
 
 export function DesignTools() {
-  const [shape, setShape] =
-    useState<(typeof layouts)[number]['id']>('rectangle');
+  const [active, setActive] = useState(0);
+  const layout = layouts[active];
 
   return (
     <>
@@ -235,73 +244,65 @@ export function DesignTools() {
               Build a linear system in 3D
             </h2>
             <p className="type-body mt-4 max-w-[41ch] text-ink-muted">
-              Draw your layout on a 2 ft grid. The builder lists the ALS
-              sections and connectors you’ll need.
+              Start with a shape or draw your own. See the price as you build
+              and add the entire ALS layout to your cart.
             </p>
             <Link
               className="button-primary mt-6"
-              to={`${design}?shape=${shape}`}
+              to={`${design}?shape=${layout.id}`}
             >
               Design in 3D
-              <ArrowRight size={17} aria-hidden />
             </Link>
           </div>
-          <div className="tool-stage media-frame als-stage order-first grid place-items-center md:order-last md:col-span-7">
-            {layouts.map((option) => (
-              <img
-                key={option.id}
-                src={option.image}
-                alt={option.alt}
-                aria-hidden={option.id !== shape}
-                loading="lazy"
-                className={cn(
-                  'absolute w-auto aria-hidden:opacity-0 motion-safe:transition-opacity motion-safe:duration-200 motion-safe:ease-out',
-                  option.id === 't'
-                    ? '-top-[10%] h-[110%]'
-                    : 'top-0 h-[calc(100%-3rem)]',
-                )}
-              />
-            ))}
-            <div
-              role="group"
-              aria-label="Preview layout"
-              className="absolute bottom-2 flex rounded-sm border border-white/60 bg-tile-deep text-white md:bottom-5"
-            >
-              <span
-                aria-hidden
-                className={cn(
-                  'absolute inset-y-0 left-0 w-1/2 rounded-sm bg-white motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out',
-                  shape === 't' && 'translate-x-full',
-                )}
-              />
+          <figure className="order-first min-w-0 md:order-last md:col-span-7">
+            <div className="tool-stage media-frame als-stage grid place-items-center">
               {layouts.map((option) => (
-                <button
+                <img
                   key={option.id}
-                  type="button"
-                  aria-pressed={shape === option.id}
-                  className="press type-caption-strong relative flex min-h-11 w-30 items-center justify-center gap-2 hover:underline focus-visible:outline-white aria-pressed:text-ink"
-                  onClick={() => setShape(option.id)}
-                >
-                  {option.id === 'rectangle' ? (
-                    <RectangleHorizontal size={16} aria-hidden />
-                  ) : (
-                    <svg
-                      viewBox="0 0 16 16"
-                      width="16"
-                      height="16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.75"
-                      aria-hidden
-                    >
-                      <path d="M1 3h14M8 3v11" />
-                    </svg>
+                  src={option.image}
+                  alt={option.alt}
+                  aria-hidden={option !== layout}
+                  loading="lazy"
+                  className={cn(
+                    'absolute w-auto aria-hidden:opacity-0 motion-safe:transition-opacity motion-safe:duration-200 motion-safe:ease-out',
+                    option.id === 't'
+                      ? '-top-[10%] h-[110%]'
+                      : option.id === 'custom'
+                        ? 'top-0 h-[calc(100%-4rem)] max-w-none'
+                        : 'top-0 h-[calc(100%-3rem)]',
                   )}
-                  {option.label}
-                </button>
+                />
               ))}
+              <div
+                role="group"
+                aria-label="Preview layout"
+                className="absolute bottom-2 grid max-[360px]:flex w-[calc(100%-1rem)] max-w-sm grid-cols-3 rounded-sm border border-white/60 bg-tile-deep text-white md:bottom-5"
+              >
+                <span
+                  aria-hidden
+                  className="absolute inset-y-0 left-0 w-1/3 rounded-sm bg-white max-[360px]:hidden motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out"
+                  style={{transform: `translateX(${active * 100}%)`}}
+                />
+                {layouts.map((option, index) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={option === layout}
+                    className="press type-caption-strong relative min-h-11 hover:underline focus-visible:-outline-offset-4 aria-pressed:text-ink whitespace-nowrap max-[360px]:flex-auto max-[360px]:rounded-sm max-[360px]:text-xs max-[360px]:aria-pressed:bg-white"
+                    onClick={() => setActive(index)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+            <figcaption
+              className="type-caption mt-3 min-h-[2lh] text-center text-balance text-ink-muted lg:min-h-[1lh]"
+              aria-live="polite"
+            >
+              {layout.caption}
+            </figcaption>
+          </figure>
         </div>
       </section>
 
@@ -314,7 +315,7 @@ export function DesignTools() {
             before={before}
             after={after}
             afterLabel="AI preview"
-            alt="Conference room with a linear pendant above the table"
+            alt="Three 4 ft linear pendants above a conference table"
             loading="lazy"
             hint
           />
@@ -328,7 +329,6 @@ export function DesignTools() {
           </p>
           <Link className="button-primary mt-6" to="/visualizer">
             Try the visualizer
-            <ArrowRight size={17} aria-hidden />
           </Link>
         </div>
       </section>

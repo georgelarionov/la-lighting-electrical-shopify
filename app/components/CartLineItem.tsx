@@ -7,8 +7,9 @@ import {
 } from '@shopify/hydrogen';
 import {CatalogImage} from '~/components/catalog/CatalogImage';
 import {ConnectorGlyph} from '~/components/als/AlsBlocks';
-import {CONNECTORS, type ConnectorType} from '~/lib/als';
+import {ALS_HANDLE, CONNECTORS, type ConnectorType} from '~/lib/als';
 import {useVariantUrl} from '~/lib/variants';
+import {productCardTitle} from '~/lib/catalog';
 import {cn} from '~/lib/utils';
 import {Link, useFetcher} from 'react-router';
 import {ProductPrice} from './ProductPrice';
@@ -38,23 +39,42 @@ export function CartLineItem({
   const connector = (Object.keys(CONNECTORS) as ConnectorType[]).find(
     (type) => CONNECTORS[type].handle === product.handle,
   );
+  const size =
+    product.handle === ALS_HANDLE
+      ? selectedOptions.find(({name}) => name === 'Size')
+      : undefined;
+  const title = size
+    ? `ALS ${size.value} section`
+    : connector
+      ? `ALS ${connector} connector`
+      : productCardTitle(product);
+  const options = selectedOptions.filter(
+    (option) => option !== size && option.value !== 'Default Title',
+  );
+  const page = layout === 'page';
   const {close} = useAside();
   const lineItemChildren = childrenMap[id];
   const childrenLabelId = `cart-line-children-${layout}-${id}`;
 
   return (
-    <li key={id} className="border-b border-hairline py-5 first:pt-0">
-      <div className="flex gap-4">
+    <li
+      key={id}
+      className={cn(
+        'border-b border-hairline first:pt-0 last:border-0',
+        page ? 'py-5' : 'py-4',
+      )}
+    >
+      <div className="flex gap-3 sm:gap-4">
         <Link
           prefetch="intent"
           to={lineItemUrl}
-          aria-label={product.title}
+          aria-label={title}
           onClick={() => {
             if (layout === 'aside') close();
           }}
           className={cn(
-            'media-frame grid shrink-0 place-items-center bg-tile',
-            layout === 'page' ? 'size-28 sm:size-32' : 'size-20',
+            'press media-frame grid size-16 shrink-0 place-items-center bg-tile focus-visible:-outline-offset-2 min-[360px]:size-20',
+            page && 'sm:size-28',
           )}
         >
           {connector ? (
@@ -75,27 +95,43 @@ export function CartLineItem({
           )}
         </Link>
 
-        <div className="min-w-0 flex-1">
-          <Link
-            prefetch="intent"
-            to={lineItemUrl}
-            onClick={() => {
-              if (layout === 'aside') {
-                close();
-              }
-            }}
-            className="inline-flex min-h-11 items-center type-body-strong text-ink underline-offset-4 hover:underline wrap-anywhere"
+        <div
+          className={cn(
+            'min-w-0 flex-1',
+            page && 'sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-5',
+          )}
+        >
+          <div>
+            <Link
+              prefetch="intent"
+              to={lineItemUrl}
+              onClick={() => {
+                if (layout === 'aside') {
+                  close();
+                }
+              }}
+              className="press inline-flex min-h-11 items-center type-body-strong text-ink underline-offset-4 hover:underline wrap-anywhere"
+            >
+              {title}
+            </Link>
+            {options.length > 0 && (
+              <p className="type-caption text-ink-subtle wrap-anywhere">
+                {options.map(({name, value}, index) => (
+                  <span key={name}>
+                    {index > 0 && ' · '}
+                    <span className="sr-only">{name}: </span>
+                    {value}
+                  </span>
+                ))}
+              </p>
+            )}
+          </div>
+          <div
+            className={cn(
+              'mt-1 tabular-nums [&>div]:flex-wrap',
+              page && 'sm:mt-2 sm:text-right sm:[&>div]:justify-end',
+            )}
           >
-            {product.title}
-          </Link>
-          {selectedOptions.length ? (
-            <p className="type-caption mt-0.5 text-ink-subtle wrap-anywhere">
-              {selectedOptions
-                .map((option) => `${option.name}: ${option.value}`)
-                .join(' · ')}
-            </p>
-          ) : null}
-          <div className="mt-2 tabular-nums [&>div]:flex-wrap">
             {/* Struck-through pre-discount total when a code (B2B, a sale)
                 has actually been applied by Shopify. */}
             <ProductPrice
@@ -109,14 +145,14 @@ export function CartLineItem({
               }
             />
           </div>
-          <CartLineQuantity line={line} />
+          <CartLineQuantity line={line} title={title} />
         </div>
       </div>
 
       {lineItemChildren ? (
         <div>
           <p id={childrenLabelId} className="sr-only">
-            Line items with {product.title}
+            Line items with {title}
           </p>
           <ul aria-labelledby={childrenLabelId} className="mt-4 pl-8">
             {lineItemChildren.map((childLine) => (
@@ -139,7 +175,7 @@ export function CartLineItem({
  * These controls are disabled when the line item is new, and the server
  * hasn't yet responded that it was successfully added to the cart.
  */
-function CartLineQuantity({line}: {line: CartLine}) {
+function CartLineQuantity({line, title}: {line: CartLine; title: string}) {
   const update = useFetcher<CartQueryDataReturn>({
     key: getUpdateKey([line.id]),
   });
@@ -155,7 +191,11 @@ function CartLineQuantity({line}: {line: CartLine}) {
   const nextQuantity = Number((quantity + 1).toFixed(0));
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+    <div
+      role="group"
+      aria-label={`Quantity for ${title}`}
+      className="col-span-full mt-2 flex flex-wrap items-center gap-x-3 gap-y-1"
+    >
       <div className="inline-flex items-center rounded-sm border border-hairline">
         <CartLineUpdateButton lines={[{id: lineId, quantity: prevQuantity}]}>
           <button
@@ -218,7 +258,7 @@ function CartLineRemoveButton({
       <button
         disabled={disabled}
         type="submit"
-        className="min-h-11 type-caption text-ink-subtle underline-offset-4 hover:text-ink hover:underline disabled:opacity-40"
+        className="press min-h-11 type-caption text-ink-subtle underline-offset-4 hover:text-ink hover:underline disabled:opacity-40"
       >
         Remove
       </button>

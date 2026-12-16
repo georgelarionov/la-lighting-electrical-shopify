@@ -101,7 +101,7 @@ function EmptyOrders({hasFilters = false}: {hasFilters?: boolean}) {
           <p>No orders found matching your search.</p>
           <br />
           <p>
-            <Link to="/account/orders">Clear filters →</Link>
+            <Link to="/account/orders">Clear filters</Link>
           </p>
         </>
       ) : (
@@ -109,7 +109,7 @@ function EmptyOrders({hasFilters = false}: {hasFilters?: boolean}) {
           <p>You haven&apos;t placed any orders yet.</p>
           <br />
           <p>
-            <Link to="/collections">Start Shopping →</Link>
+            <Link to="/collections">Start Shopping</Link>
           </p>
         </>
       )}
@@ -236,7 +236,7 @@ function OrderItem({order}: {order: OrderItemFragment}) {
           to={`/account/orders/${btoa(order.id)}`}
           className="type-caption-strong"
         >
-          View order →
+          View order
         </Link>
       </div>
     </fieldset>

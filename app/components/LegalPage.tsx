@@ -25,7 +25,7 @@ export function LegalPage({
             to="/"
             className="type-caption text-ink-subtle transition-colors hover:text-ink"
           >
-            ← Back home
+            Back home
           </Link>
           <h1 className="type-display mt-5 text-balance text-ink">{title}</h1>
           <p className="type-caption mt-4 text-ink-subtle">

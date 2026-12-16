@@ -2,11 +2,8 @@
  * Project portfolio — static brand content (projects are not a Storefront API
  * resource). Mirrors `services-catalog.ts`: marketing copy lives in code. Consumed by
  * `routes/projects._index.tsx` (grid) and `routes/projects.$handle.tsx`
- * (detail). `image` is a key resolved by `ProjectPhoto` (self-hosted assets);
- * `services` cross-links handles into `services-catalog.ts`.
+ * (detail). Only projects with verified documentation have media.
  */
-
-export type ProjectImage = '1' | '2' | '3' | '4' | '5' | '6' | '7';
 
 export type Project = {
   handle: string;
@@ -20,7 +17,6 @@ export type Project = {
   description: string[];
   /** What the job involved. */
   scope: string[];
-  image: ProjectImage;
   /** Optional YouTube video id — renders a click-to-play hero. */
   youtubeId?: string;
   /** Handles into `services-catalog.ts` for cross-linking. */
@@ -30,7 +26,7 @@ export type Project = {
 export const PROJECTS: ReadonlyArray<Project> = [
   {
     handle: 'the-resort-playa-vista',
-    title: 'The Resort: Full Lighting Replacement',
+    title: 'The Resort, Playa Vista',
     location: 'Playa Vista, Los Angeles, CA',
     category: 'Hospitality',
     year: '2026',
@@ -46,8 +42,6 @@ export const PROJECTS: ReadonlyArray<Project> = [
       'Supply of custom-configured, in-house architectural linear pendant system',
       'Removal of old system and full installation by C-10 licensed electricians',
     ],
-    // Frame from the project install video (The Resort, Playa Vista).
-    image: '7',
     youtubeId: 'pnwd9xA2_3Q',
     services: ['architectural-led-lighting', 'lighting-design', 'commercial-lighting'],
   },
@@ -69,7 +63,6 @@ export const PROJECTS: ReadonlyArray<Project> = [
       'Whole-home dimming with morning and evening scenes',
       'Licensed install and final aiming',
     ],
-    image: '1',
     services: ['lighting-design', 'recessed-lighting', 'architectural-led-lighting'],
   },
   {
@@ -90,7 +83,6 @@ export const PROJECTS: ReadonlyArray<Project> = [
       'Accent lighting on key displays',
       'Permit coordination and install',
     ],
-    image: '2',
     services: ['lighting-design', 'commercial-lighting', 'permits-inspections'],
   },
   {
@@ -111,7 +103,6 @@ export const PROJECTS: ReadonlyArray<Project> = [
       'Dimming and warm-glow tuning',
       'Licensed install and commissioning',
     ],
-    image: '3',
     services: ['lighting-design', 'architectural-led-lighting', 'commercial-lighting'],
   },
   {
@@ -132,7 +123,6 @@ export const PROJECTS: ReadonlyArray<Project> = [
       'Daylight and occupancy sensing',
       'Controls programming and handover',
     ],
-    image: '4',
     services: ['lighting-design', 'commercial-lighting', 'permits-inspections'],
   },
   {
@@ -153,7 +143,6 @@ export const PROJECTS: ReadonlyArray<Project> = [
       'Discreet ceiling layout',
       'Ongoing maintenance and re-aiming',
     ],
-    image: '5',
     services: ['lighting-design', 'commercial-lighting', 'troubleshooting-repairs'],
   },
   {
@@ -174,7 +163,6 @@ export const PROJECTS: ReadonlyArray<Project> = [
       'Scene programming for service hours',
       'Licensed install and commissioning',
     ],
-    image: '6',
     services: ['lighting-design', 'commercial-lighting', 'architectural-led-lighting'],
   },
 ];

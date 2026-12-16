@@ -1,4 +1,4 @@
-import {useLoaderData} from 'react-router';
+import {useLoaderData, useNavigation} from 'react-router';
 import type {Route} from './+types/search';
 import {getPaginationVariables, Analytics} from '@shopify/hydrogen';
 import {SearchForm} from '~/components/SearchForm';
@@ -26,20 +26,59 @@ export const meta: Route.MetaFunction = ({location}) => {
   });
 };
 
-export async function loader({request, context}: Route.LoaderArgs) {
+// Shopify indexes the ECO series name and returns magnetic accessories for the
+// bare model codes. Expand only exact matches and retain the customer's query.
+function searchTerm(term: string) {
+  switch (term.toUpperCase()) {
+    case 'FTC':
+      return 'ECO';
+    case 'ALS':
+      return 'ALS Architectural Linear System';
+    default:
+      return term;
+  }
+}
+
+export async function loader({
+  request,
+  context,
+}: Route.LoaderArgs): Promise<PredictiveSearchReturn | RegularSearchReturn> {
   const url = new URL(request.url);
   const isPredictive = url.searchParams.has('predictive');
-  const searchPromise: Promise<PredictiveSearchReturn | RegularSearchReturn> =
-    isPredictive
-      ? predictiveSearch({request, context})
-      : regularSearch({request, context});
-
-  searchPromise.catch((error: Error) => {
-    console.error(error);
-    return {term: '', result: null, error: error.message};
-  });
-
-  return await searchPromise;
+  try {
+    return isPredictive
+      ? await predictiveSearch({request, context})
+      : await regularSearch({request, context});
+  } catch (cause) {
+    if (request.signal.aborted || cause instanceof Response) throw cause;
+    console.error('Storefront search failed', cause);
+    const term = url.searchParams.get('q')?.trim() ?? '';
+    const error = 'Search is unavailable. Try again or browse the catalog.';
+    if (isPredictive) {
+      return {
+        type: 'predictive',
+        term,
+        error,
+        result: getEmptyPredictiveSearchResult(),
+      };
+    }
+    return {
+      type: 'regular',
+      term,
+      error,
+      result: {
+        total: 0,
+        items: {
+          articles: {nodes: []},
+          pages: {nodes: []},
+          products: {
+            nodes: [],
+            pageInfo: {hasNextPage: false, hasPreviousPage: false},
+          },
+        },
+      },
+    };
+  }
 }
 
 /**
@@ -47,6 +86,10 @@ export async function loader({request, context}: Route.LoaderArgs) {
  */
 export default function SearchPage() {
   const {type, term, result, error} = useLoaderData<typeof loader>();
+  const navigation = useNavigation();
+  const pending =
+    navigation.state === 'loading' &&
+    navigation.location.pathname === '/search';
   if (type === 'predictive') return null;
   const {hasNextPage, hasPreviousPage} = result.items.products.pageInfo;
   // A page can contain only hidden products. Keep its pagination links live.
@@ -56,9 +99,9 @@ export default function SearchPage() {
     <div className="bg-canvas">
       <div className="container-narrow pt-9 pb-8 md:pt-14">
         <h1 className="type-display text-ink">Search</h1>
-        <SearchForm>
+        <SearchForm role="search">
           {({inputRef}) => (
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-6 flex items-center gap-2 sm:gap-3">
               <input
                 defaultValue={term}
                 aria-label="Search the store"
@@ -66,19 +109,28 @@ export default function SearchPage() {
                 placeholder="Search products, articles, and pages…"
                 ref={inputRef}
                 type="search"
-                className="field-input sm:flex-1"
+                className="field-input min-w-0 flex-1"
               />
-              <button type="submit" className="button-primary shrink-0">
-                Search
+              <button
+                type="submit"
+                className="button-primary shrink-0 px-4"
+                disabled={pending}
+                aria-busy={pending}
+              >
+                {pending ? 'Searching…' : 'Search'}
               </button>
             </div>
           )}
         </SearchForm>
-        {error && <p className="type-caption mt-4 text-destructive">{error}</p>}
+        {error && (
+          <p role="alert" className="type-body mt-4 text-ink">
+            {error}
+          </p>
+        )}
       </div>
       <div className="container-narrow pb-16 md:pb-24">
         {!term || empty ? (
-          <SearchResults.Empty term={term} />
+          <SearchResults.Empty term={error ? '' : term} />
         ) : (
           <SearchResults result={result} term={term}>
             {({articles, pages, products, term}) => (
@@ -238,7 +290,7 @@ async function regularSearch({
   const {storefront} = context;
   const url = new URL(request.url);
   const variables = getPaginationVariables(request, {pageBy: 24});
-  const term = String(url.searchParams.get('q') || '');
+  const term = url.searchParams.get('q')?.trim() ?? '';
 
   // Search articles, pages, and products for the `q` term
   const {
@@ -246,7 +298,7 @@ async function regularSearch({
     ...items
   }: {errors?: Array<{message: string}>} & RegularSearchQuery =
     await storefront.query(SEARCH_QUERY, {
-      variables: {...variables, term},
+      variables: {...variables, term: searchTerm(term)},
     });
 
   if (!items) {
@@ -263,8 +315,8 @@ async function regularSearch({
     0,
   );
 
-  const error = errors
-    ? errors.map(({message}: {message: string}) => message).join(', ')
+  const error = errors?.length
+    ? 'Some results could not be loaded. Please try again.'
     : undefined;
 
   return {type: 'regular', term, error, result: {total, items}};
@@ -324,6 +376,7 @@ const PREDICTIVE_SEARCH_PRODUCT_FRAGMENT = `#graphql
     ) {
       id
       b2bPrices: metafield(namespace: "custom", key: "b2b_prices") { value }
+      selectedOptions { name value }
       price {
         amount
         currencyCode
@@ -410,7 +463,7 @@ async function predictiveSearch({
         // customize search options as needed
         limit,
         limitScope: 'EACH',
-        term,
+        term: searchTerm(term),
       },
     });
 

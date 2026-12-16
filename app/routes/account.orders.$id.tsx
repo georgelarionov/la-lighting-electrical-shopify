@@ -92,7 +92,7 @@ export default function OrderRoute() {
         to="/account/orders"
         className="type-caption !text-ink-subtle !no-underline hover:!text-ink"
       >
-        ← Back to orders
+        Back to orders
       </Link>
       <h2 className="mt-4">Order {order.name}</h2>
       <p className="type-caption mt-1 text-ink-subtle">
@@ -189,7 +189,7 @@ export default function OrderRoute() {
           rel="noreferrer"
           className="type-caption-strong"
         >
-          View order status →
+          View order status
         </a>
       </p>
     </div>

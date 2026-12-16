@@ -1,7 +1,11 @@
 import {Link} from 'react-router';
 import {Pagination} from '@shopify/hydrogen';
-import {CatalogImage} from '~/components/catalog/CatalogImage';
-import {B2BMoney} from '~/lib/b2b';
+import {
+  CatalogImage,
+  ConfiguratorHint,
+} from '~/components/catalog/CatalogImage';
+import {productCardTitle, productCardUrl} from '~/lib/catalog';
+import {VariantPrice} from '~/components/catalog/VariantPrice';
 import {urlWithTrackingParams, type RegularSearchReturn} from '~/lib/search';
 
 type SearchItems = RegularSearchReturn['result']['items'];
@@ -111,12 +115,19 @@ function SearchResultsProducts({
 
   return (
     <div>
-      <h2 className={sectionHeadingClass}>Products</h2>
+      <h2 className={sectionHeadingClass}>
+        Products
+        {!hasNextPage && !hasPreviousPage && (
+          <span className="type-caption ml-2 text-ink-subtle tabular-nums">
+            {products.nodes.length}
+          </span>
+        )}
+      </h2>
       <Pagination connection={products}>
         {({nodes, isLoading, NextLink, PreviousLink}) => {
           const ItemsMarkup = nodes.map((product) => {
             const productUrl = urlWithTrackingParams({
-              baseUrl: `/products/${product.handle}`,
+              baseUrl: productCardUrl(product.handle),
               trackingParams: product.trackingParameters,
               term,
             });
@@ -125,12 +136,12 @@ function SearchResultsProducts({
 
             return (
               <Link
-                className="group flex items-center gap-4 border-b border-hairline py-4"
+                className="group flex items-center gap-3 border-b border-hairline py-4 sm:gap-5"
                 prefetch="intent"
                 to={productUrl}
                 key={product.id}
               >
-                <div className="media-frame size-20 shrink-0 bg-tile">
+                <div className="media-frame size-16 shrink-0 bg-tile sm:size-20 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:group-hover:scale-105 motion-safe:group-active:scale-98">
                   {product.featuredImage && (
                     <CatalogImage
                       handle={product.handle}
@@ -142,15 +153,15 @@ function SearchResultsProducts({
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="type-body-strong wrap-anywhere text-ink underline-offset-4 group-hover:underline">
-                    {product.title}
+                    {productCardTitle(product)}
                   </p>
+                  <ConfiguratorHint handle={product.handle} />
                   {variant && (
-                    <div className="type-caption mt-1 flex flex-wrap gap-x-2 text-ink-muted tabular-nums">
-                      <B2BMoney
-                        data={variant.price}
-                        prices={variant.b2bPrices?.value}
-                      />
-                    </div>
+                    <VariantPrice
+                      handle={product.handle}
+                      variant={variant}
+                      className="mt-1"
+                    />
                   )}
                 </div>
               </Link>
@@ -188,8 +199,12 @@ function SearchResultsProducts({
 
 function SearchResultsEmpty({term}: {term: string}) {
   return (
-    <div className="type-body text-ink-muted">
-      {term && <p>No results. Try a different search.</p>}
+    <div className="type-body text-ink-muted wrap-anywhere">
+      {term && (
+        <p role="status">
+          No matches for “{term}”. Try a fixture type or model.
+        </p>
+      )}
       <Link to="/collections" className="link-line">
         Browse the catalog
       </Link>

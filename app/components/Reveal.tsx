@@ -4,7 +4,7 @@ import {cn} from '~/lib/utils';
 /**
  * Scroll-reveal wrapper used across the redesigned pages. Fades + lifts its
  * children in once they enter the viewport (IntersectionObserver, once). The
- * motion itself lives in `.reveal` / `.reveal.in` in tailwind.css and is
+ * motion itself lives in `.reveal` / `.reveal.waiting` in tailwind.css and is
  * disabled under `prefers-reduced-motion`.
  */
 export function Reveal({
@@ -19,19 +19,27 @@ export function Reveal({
   as?: 'div' | 'section' | 'li' | 'article';
 }) {
   const ref = useRef<HTMLElement>(null);
-  const [shown, setShown] = useState(false);
+  const [waiting, setWaiting] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    // Server content stays visible, including when scripting is unavailable.
+    if (
+      !el ||
+      el.getBoundingClientRect().top < window.innerHeight ||
+      !('IntersectionObserver' in window) ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return;
+    setWaiting(true);
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          setShown(true);
+          setWaiting(false);
           io.disconnect();
         }
       },
-      {threshold: 0.1, rootMargin: '0px 0px -40px 0px'},
+      {rootMargin: '48px 0px'},
     );
     io.observe(el);
     return () => io.disconnect();
@@ -40,7 +48,7 @@ export function Reveal({
   return (
     <Tag
       ref={ref as never}
-      className={cn('reveal', shown && 'in', className)}
+      className={cn('reveal', waiting && 'waiting', className)}
       style={{transitionDelay: delay ? `${delay}ms` : undefined}}
     >
       {children}

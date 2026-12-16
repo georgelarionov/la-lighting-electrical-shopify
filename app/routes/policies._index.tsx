@@ -1,6 +1,5 @@
 import {useLoaderData, Link} from 'react-router';
 import type {Route} from './+types/policies._index';
-import {ArrowRight} from 'lucide-react';
 import type {PoliciesQuery, PolicyItemFragment} from 'storefrontapi.generated';
 import {PageHeader} from '~/components/PageHeader';
 import {seo} from '~/lib/seo';
@@ -54,7 +53,6 @@ export default function Policies() {
               <span className="type-body-strong text-ink transition-colors group-hover:text-primary">
                 {policy.title}
               </span>
-              <ArrowRight className="size-5 shrink-0 text-ink-subtle transition-all group-hover:translate-x-0.5 group-hover:text-primary" />
             </Link>
           ))}
         </div>

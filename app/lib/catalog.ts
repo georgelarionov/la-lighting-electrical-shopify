@@ -3,7 +3,20 @@ import type {
   ProductItemFragment,
 } from 'storefrontapi.generated';
 import {ALS_HANDLE} from '~/lib/als';
-import {FTC_HANDLE} from '~/lib/ftc';
+import {FTC_COPY, FTC_HANDLE} from '~/lib/ftc';
+
+/** Keep all shopping surfaces in sync without changing Shopify's product data. */
+export function productCardUrl(handle: string) {
+  return `/products/${handle}${handle === ALS_HANDLE ? '/design' : ''}`;
+}
+
+export function productCardTitle(
+  product: Pick<ProductItemFragment, 'handle' | 'title'>,
+) {
+  return product.handle === FTC_HANDLE ? FTC_COPY.title : product.title;
+}
+
+export const ALS_CARD_DETAIL = 'Design your layout in 3D';
 
 /** Listing policy only. Direct product lookups and cart lines stay independent. */
 export function isListed<T extends ListingFragment>(
@@ -23,7 +36,6 @@ export function catalogProducts(products: ProductItemFragment[]) {
       options,
       featuredImage,
       id,
-      title,
       handle,
       productType,
       priceRange,
@@ -37,7 +49,7 @@ export function catalogProducts(products: ProductItemFragment[]) {
     return {
       id,
       handle,
-      title,
+      title: productCardTitle(product),
       featuredImage,
       priceRange,
       availableForSale,

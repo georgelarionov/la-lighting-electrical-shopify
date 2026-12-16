@@ -38,7 +38,12 @@ export function ProjectGallery({handle}: {handle: string}) {
     const el = scrollerRef.current;
     if (!el) return;
     const amount = Math.min(el.clientWidth * 0.8, 640);
-    el.scrollBy({left: amount * dir, behavior: 'smooth'});
+    el.scrollBy({
+      left: amount * dir,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth',
+    });
   };
 
   return (
@@ -74,7 +79,7 @@ export function ProjectGallery({handle}: {handle: string}) {
                 width={1600}
                 height={900}
                 loading={i === 0 ? 'eager' : 'lazy'}
-                className="aspect-[16/9] w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                className="aspect-[16/9] w-full object-cover motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:group-hover:scale-[1.03]"
               />
             </div>
           </a>

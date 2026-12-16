@@ -4,14 +4,10 @@ import type {Route} from './+types/lighting-calculator';
 import {seo} from '~/lib/seo';
 import {SmsConsent} from '~/components/SmsConsent';
 import {COMPANY_NAME, CONTACT} from '~/lib/site';
-import office from '~/assets/mp/svc-linear.jpg?url';
-import retail from '~/assets/mp/svc-track.jpg?url';
-import horeca from '~/assets/mp/svc-design-hero.jpg?url';
-import residential from '~/assets/mp/linear-hero.jpg?url';
-import museum from '~/assets/mp/svc-museum.jpg?url';
-import pendant from '~/assets/mp/pendant-black.jpg?url';
-import panel from '~/assets/mp/led-panel.jpg?url';
-import heroImg from '~/assets/mp/svc-hero.jpg?url';
+import heroImg from '~/assets/resort-6.jpg?url';
+import {cardImage} from '~/lib/catalog-media';
+import {ALS_HANDLE} from '~/lib/als';
+import {FTC_HANDLE} from '~/lib/ftc';
 
 export const meta: Route.MetaFunction = ({location}) => {
   return seo({
@@ -30,34 +26,22 @@ export async function action({request}: Route.ActionArgs) {
   return {ok};
 }
 
-const IMG = {hero: heroImg, office, retail, horeca, residential, museum, pendant, panel};
 
 /* icons */
 type IP = {className?: string};
-const Arrow = ({className}: IP) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
-const Back = ({className}: IP) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M19 12H5M11 18l-6-6 6-6" /></svg>;
 const Check = ({className}: IP) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M20 6 9 17l-5-5" /></svg>;
 const Phone = ({className}: IP) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z" /></svg>;
 const Shield = ({className}: IP) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="m9 12 2 2 4-4" /></svg>;
 const Lock = ({className}: IP) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className}><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>;
 
-/* count-up hook */
-
-const SPACES = [
-  {id: 'Office', img: IMG.office},
-  {id: 'Retail', img: IMG.retail},
-  {id: 'HoReCa', img: IMG.horeca},
-  {id: 'Residential', img: IMG.residential},
-  {id: 'Museum / Gallery', img: IMG.museum},
-  {id: 'Other', img: IMG.hero},
-];
+const SPACES = ['Office', 'Retail', 'Hospitality', 'Residential', 'Museum / Gallery', 'Other'];
 const CEILINGS = ['Standard (8–10 ft)', 'High (10–14 ft)', 'Very high (14 ft +)'];
 const GOALS = ['Bright & productive', 'Warm & inviting', 'Accent the product', 'Clean architectural lines', 'Gallery-precise', 'Energy efficient'];
 const FIXTURES = [
-  {id: 'Linear', img: IMG.office},
-  {id: 'Track', img: IMG.retail},
-  {id: 'Pendant', img: IMG.pendant},
-  {id: 'Panel', img: IMG.panel},
+  {id: 'Linear', img: cardImage(ALS_HANDLE)},
+  {id: 'Track', img: cardImage('led-track-light')},
+  {id: 'Pendant', img: cardImage(FTC_HANDLE)},
+  {id: 'Panel', img: cardImage('led-linear-panel-pendant-light')},
   {id: 'Not sure — recommend', img: ''},
 ];
 const SERVICES = ['Lighting design plan', 'Supply fixtures', 'Licensed installation', 'Electrical work'];
@@ -76,7 +60,7 @@ const TIMELINE_I = 5;
 const CONTACT_I = 6;
 const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 const phoneOk = (p: string) => p.replace(/\D/g, '').length >= 10;
-const stag = (i: number) => ({animationDelay: `${140 + i * 55}ms`});
+const stag = (i: number) => ({animationDelay: `${i * 12}ms`});
 const GLUE = new Set(['a', 'an', 'and', 'or', 'the', 'to', 'in', 'on', 'at', 'of', 'for', 'with', 'we', 'is', 'it', 'as', 'our', 'your', 'no', 'so', 'by', '&']);
 function tidy(text: string) {
   const parts = text.split(' ');
@@ -166,12 +150,16 @@ export default function LightingDesignCalculator() {
       case 'space':
         return (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {SPACES.map((s, i) => (
-              <button key={s.id} onClick={() => selectSingle('space', s.id)} className={`press lift img-zoom fade-up group relative overflow-hidden rounded-lg border text-left ${a.space === s.id ? 'border-foreground ring-2 ring-foreground' : 'border-border hover:border-foreground/40'}`} style={{aspectRatio: '1 / 1', ...stag(i)}}>
-                <img src={s.img} alt="" className="absolute inset-0 h-full w-full object-cover" />
-                <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
-                {a.space === s.id && <span className="check-pop absolute right-2.5 top-2.5 grid h-6 w-6 place-items-center rounded-full bg-primary text-white"><Check className="h-3.5 w-3.5" /></span>}
-                <span className="absolute inset-x-0 bottom-0 p-3 text-[13.5px] font-medium text-white">{s.id}</span>
+            {SPACES.map((space, i) => (
+              <button
+                key={space}
+                type="button"
+                aria-pressed={a.space === space}
+                onClick={() => selectSingle('space', space)}
+                className="press fade-up type-body min-h-16 rounded-sm border border-input p-3 hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
+                style={stag(i)}
+              >
+                {space}
               </button>
             ))}
           </div>
@@ -206,9 +194,9 @@ export default function LightingDesignCalculator() {
               const on = a.fixtures.includes(f.id);
               return (
                 <button key={f.id} onClick={() => toggle('fixtures', f.id)} className={`press lift fade-up relative flex flex-col overflow-hidden rounded-lg border text-left ${on ? 'border-foreground ring-2 ring-foreground' : 'border-border hover:border-foreground/40'}`} style={stag(i)}>
-                  <div className="img-zoom relative overflow-hidden bg-parchment" style={{aspectRatio: '16 / 10'}}>
-                    {f.img ? <img src={f.img} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-[12px] text-muted-foreground">Recommend for me</span>}
-                    {on && <span className="check-pop absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-primary text-white"><Check className="h-3 w-3" /></span>}
+                  <div className="media-frame relative w-full bg-tile" style={{aspectRatio: '16 / 10'}}>
+                    {f.img ? <img src={f.img} alt="" className="size-full object-contain p-2" /> : <span className="flex h-full items-center justify-center text-[12px] text-muted-foreground">Recommend for me</span>}
+                    {on && <span className="motion-safe:animate-enter absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-primary text-white"><Check className="h-3 w-3" /></span>}
                   </div>
                   <span className="px-3 py-2.5 text-[13px] font-medium">{f.id}</span>
                 </button>
@@ -223,7 +211,7 @@ export default function LightingDesignCalculator() {
               const on = a.services.includes(s);
               return (
                 <button key={s} onClick={() => toggle('services', s)} className={`press fade-up flex items-center gap-3 rounded-lg border px-4 py-4 text-left ${on ? 'border-foreground bg-foreground/[0.03]' : 'border-border hover:border-foreground/40'}`} style={stag(i)}>
-                  <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-[4px] border ${on ? 'border-foreground bg-foreground text-background' : 'border-border'}`}>{on && <Check className="check-pop h-3 w-3" />}</span>
+                  <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-[4px] border ${on ? 'border-foreground bg-foreground text-background' : 'border-border'}`}>{on && <Check className="motion-safe:animate-enter h-3 w-3" />}</span>
                   <span className="text-[14.5px] font-medium">{s}</span>
                 </button>
               );
@@ -236,7 +224,6 @@ export default function LightingDesignCalculator() {
             {TIMELINE.map((t, i) => (
               <button key={t} onClick={() => selectSingle('timeline', t)} className={`press fade-up flex items-center justify-between rounded-lg border px-4 py-4 text-left ${a.timeline === t ? 'border-foreground ring-2 ring-foreground' : 'border-border hover:border-foreground/40'}`} style={stag(i)}>
                 <span className="text-[14.5px] font-medium">{t}</span>
-                <Arrow className="h-4 w-4 text-muted-foreground" />
               </button>
             ))}
           </div>
@@ -272,7 +259,7 @@ export default function LightingDesignCalculator() {
       <div className="grid w-full grid-cols-1 lg:min-h-[84vh] lg:grid-cols-[0.9fr_1.1fr]">
         {/* left panel (full-bleed, sticky) */}
         <aside className="relative hidden overflow-hidden border-r border-border bg-onyx text-white lg:block">
-          <img src={SPACES.find((s) => s.id === a.space)?.img || IMG.hero} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" style={{transition: 'opacity .6s var(--ease-out)'}} />
+          <img src={heroImg} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />
           <div className="absolute inset-0 bg-gradient-to-b from-onyx/70 via-onyx/80 to-onyx" />
           <div className="relative flex h-full flex-col justify-between p-10 xl:p-14">
             <div>
@@ -307,7 +294,7 @@ export default function LightingDesignCalculator() {
                   <span className="tnum">{Math.round(progress)}%</span>
                 </div>
                 <div className="h-1 w-full overflow-hidden rounded-full bg-secondary">
-                  <div className="h-full rounded-full bg-primary" style={{width: `${progress}%`, transition: 'width .5s var(--ease-out)'}} />
+                  <div className="h-full origin-left rounded-full bg-primary motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out" style={{transform: `scaleX(${progress/100})`}} />
                 </div>
               </div>
 
@@ -318,8 +305,8 @@ export default function LightingDesignCalculator() {
               </div>
 
               <div className="mt-7 flex items-center justify-between gap-4">
-                {step > 0 ? <button onClick={goBack} className="press inline-flex h-11 items-center gap-2 rounded-sm border border-border px-4 text-[13.5px] font-medium hover:border-foreground/40"><Back className="h-4 w-4" /> Back</button> : <span />}
-                {step !== SPACE_I && step !== TIMELINE_I && (step === CONTACT_I ? <button onClick={submit} className="press inline-flex h-12 items-center gap-2 rounded-sm bg-primary px-6 text-[14px] font-medium text-primary-foreground hover:bg-primary/90">Get my free plan <Arrow className="h-4 w-4" /></button> : <button onClick={goNext} className="press inline-flex h-12 items-center gap-2 rounded-sm bg-primary px-6 text-[14px] font-medium text-primary-foreground hover:bg-primary/90">Continue <Arrow className="h-4 w-4" /></button>)}
+                {step > 0 ? <button onClick={goBack} className="press inline-flex h-11 items-center gap-2 rounded-sm border border-border px-4 text-[13.5px] font-medium hover:border-foreground/40">Back</button> : <span />}
+                {step !== SPACE_I && step !== TIMELINE_I && (step === CONTACT_I ? <button onClick={submit} className="press inline-flex h-12 items-center gap-2 rounded-sm bg-primary px-6 text-[14px] font-medium text-primary-foreground hover:bg-primary/90">Get my free plan</button> : <button onClick={goNext} className="press inline-flex h-12 items-center gap-2 rounded-sm bg-primary px-6 text-[14px] font-medium text-primary-foreground hover:bg-primary/90">Continue</button>)}
               </div>
             </div>
           ) : (
@@ -339,9 +326,9 @@ export default function LightingDesignCalculator() {
 function SummaryRow({label, value}: {label: string; value: string}) {
   const filled = !!value;
   return (
-    <div className={`flex items-center justify-between gap-4 border-b border-white/10 pb-2.5 text-[13px] transition-opacity duration-300 ${filled ? 'opacity-100' : 'opacity-45'}`}>
-      <span className="flex items-center gap-2 text-white/60">
-        <span className={`grid h-4 w-4 place-items-center rounded-full ${filled ? 'bg-primary text-white' : 'border border-white/25'}`}>{filled && <Check className="check-pop h-2.5 w-2.5" />}</span>
+    <div className={`flex items-center justify-between gap-4 border-b border-white/10 pb-2.5 text-[13px] motion-safe:transition-opacity motion-safe:duration-200 ${filled ? 'opacity-100' : 'opacity-85'}`}>
+      <span className="flex items-center gap-2 text-white/80">
+        <span className={`grid h-4 w-4 place-items-center rounded-full ${filled ? 'bg-primary text-white' : 'border border-white/25'}`}>{filled && <Check className="motion-safe:animate-enter h-2.5 w-2.5" />}</span>
         {label}
       </span>
       <span className="truncate text-right font-medium text-white">{value || '—'}</span>
@@ -350,7 +337,7 @@ function SummaryRow({label, value}: {label: string; value: string}) {
 }
 function Choice({label, on, onClick, delay = 0}: {label: string; on: boolean; onClick: () => void; delay?: number}) {
   return (
-    <button onClick={onClick} style={stag(delay)} className={`press fade-up inline-flex items-center gap-2 rounded-sm border px-3.5 py-2.5 text-[13.5px] ${on ? 'border-foreground bg-foreground text-background' : 'border-border hover:border-foreground/40'}`}>
+    <button onClick={onClick} style={stag(delay)} className={`press fade-up min-h-11 inline-flex items-center gap-2 rounded-sm border px-3.5 py-2.5 text-[13.5px] ${on ? 'border-foreground bg-foreground text-background' : 'border-border hover:border-foreground/40'}`}>
       {on && <Check className="h-3.5 w-3.5" />}{label}
     </button>
   );
@@ -367,8 +354,8 @@ function FormField({label, value, onChange, placeholder, type = 'text', error, d
 function Success({a, est, name}: {a: Answers; est: {fixtures: number; rec: string}; name: string}) {
   return (
     <div className="mx-auto flex min-h-[80vh] max-w-[580px] flex-col items-center justify-center py-16 text-center">
-      <span className="ring-pulse grid h-20 w-20 place-items-center rounded-full bg-primary text-white">
-        <Check className="check-pop h-9 w-9" />
+      <span className="grid h-20 w-20 place-items-center rounded-full bg-primary text-white">
+        <Check className="motion-safe:animate-enter h-9 w-9" />
       </span>
       <h2 className="fade-up mt-7 font-heading text-[30px] leading-[1.1]" style={stag(1)}>Your plan request is in{name ? `, ${name.split(' ')[0]}` : ''}.</h2>
       <p className="fade-up mt-3 max-w-sm text-[15px] leading-relaxed text-muted-foreground" style={stag(2)}>
@@ -385,7 +372,7 @@ function Success({a, est, name}: {a: Answers; est: {fixtures: number; rec: strin
         </div>
       </div>
       <div className="fade-up mt-7 flex flex-col gap-3 sm:flex-row" style={stag(4)}>
-        <Link to="/collections" className="press inline-flex h-12 items-center justify-center gap-2 rounded-sm bg-primary px-6 text-[14px] font-medium text-primary-foreground hover:bg-primary/90">Explore the catalog <Arrow className="h-4 w-4" /></Link>
+        <Link to="/collections" className="press inline-flex h-12 items-center justify-center gap-2 rounded-sm bg-primary px-6 text-[14px] font-medium text-primary-foreground hover:bg-primary/90">Explore the catalog</Link>
         <a href={CONTACT.phoneHref} className="press inline-flex h-12 items-center justify-center gap-2 rounded-sm border border-border px-6 text-[14px] hover:border-foreground/40"><Phone className="h-4 w-4" /> {CONTACT.phoneDisplay}</a>
       </div>
     </div>

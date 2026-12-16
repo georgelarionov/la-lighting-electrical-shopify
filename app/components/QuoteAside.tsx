@@ -40,7 +40,17 @@ export function QuoteAside() {
   return (
     <Aside
       type="quote"
-      heading={service ? 'Request a free estimate' : install ? 'Request an install quote' : quoteContext?.details ? 'Get a quote' : pricing ? 'Request pricing' : 'Request a free quote'}
+      heading={
+        service
+          ? 'Request a free estimate'
+          : install
+            ? 'Request an install quote'
+            : quoteContext?.details
+              ? 'Get a quote'
+              : pricing
+                ? 'Request pricing'
+                : 'Request a free quote'
+      }
     >
       {data?.ok ? (
         <div className="flex h-full flex-col items-center justify-center py-10 text-center">
@@ -49,8 +59,7 @@ export function QuoteAside() {
             Thanks — request received
           </h3>
           <p className="type-body mt-3 max-w-sm text-ink-muted">
-            We’ve got your details and will reach out shortly, usually within one
-            business day, with your estimate.
+            Our team will contact you about your request.
           </p>
         </div>
       ) : (
@@ -61,15 +70,43 @@ export function QuoteAside() {
         >
           {quoteContext ? (
             <>
-              <input type="hidden" name="productTitle" value={quoteContext.productTitle} />
-              <input type="hidden" name="productVariant" value={quoteContext.variantTitle ?? ''} />
-              <input type="hidden" name="productQuantity" value={String(quoteContext.quantity)} />
-              <input type="hidden" name="productPath" value={quoteContext.path} />
-              <input type="hidden" name="kind" value={quoteContext.kind ?? 'install'} />
-              <input type="hidden" name="productDetails" value={quoteContext.details ?? ''} />
-              <div className="rounded-[2px] border border-hairline bg-parchment p-4">
+              <input
+                type="hidden"
+                name="productTitle"
+                value={quoteContext.productTitle}
+              />
+              <input
+                type="hidden"
+                name="productVariant"
+                value={quoteContext.variantTitle ?? ''}
+              />
+              <input
+                type="hidden"
+                name="productQuantity"
+                value={String(quoteContext.quantity)}
+              />
+              <input
+                type="hidden"
+                name="productPath"
+                value={quoteContext.path}
+              />
+              <input
+                type="hidden"
+                name="kind"
+                value={quoteContext.kind ?? 'install'}
+              />
+              <input
+                type="hidden"
+                name="productDetails"
+                value={quoteContext.details ?? ''}
+              />
+              <div className="rounded-sm border border-hairline bg-parchment p-4">
                 <p className="type-fine font-semibold uppercase tracking-[0.14em] text-ink-subtle">
-                  {pricing ? 'Pricing for' : service ? 'Estimate for' : 'Installing'}
+                  {pricing
+                    ? 'Pricing for'
+                    : service
+                      ? 'Estimate for'
+                      : 'Installing'}
                 </p>
                 <p className="type-body-strong mt-1.5 text-ink">
                   {quoteContext.productTitle}
@@ -82,28 +119,52 @@ export function QuoteAside() {
                   </p>
                 )}
                 {quoteContext.details ? (
-                  <p className="type-caption mt-2 whitespace-pre-line text-ink-muted">{quoteContext.details}</p>
+                  <p className="type-caption mt-2 whitespace-pre-line text-ink-muted">
+                    {quoteContext.details}
+                  </p>
                 ) : null}
               </div>
               <p className="type-caption text-ink-muted">
                 {quoteContext.details
-                  ? "Your layout and parts list come with this request. We'll email you a quote, usually within one business day."
+                  ? "Your layout and parts list come with this request. We'll email you a quote."
                   : service
-                  ? "Tell us about the job and where it is. We'll come back with a written estimate — usually within one business day."
-                  : pricing
-                  ? "Tell us what you need. We'll email you a price for the whole order."
-                  : 'Install is priced per site, so we need to see the space. Send your details and we come back with a fixed price — usually within one business day.'}
+                    ? "Tell us about the job and where it is. We'll send a written estimate."
+                    : pricing
+                      ? "Tell us what you need. We'll email you a price for the whole order."
+                      : 'Installation costs depend on the site. Tell us about the space so we can prepare an estimate.'}
               </p>
             </>
           ) : (
             <p className="type-caption text-ink-muted">
-              Send the details and get a clear, no-obligation estimate — usually
-              within one business day.
+              Tell us about the space and the work you need.
             </p>
           )}
-          <QField id="qd-name" name="name" label="Full name" placeholder="Jane Smith" defaultValue={quoteContext?.contact?.name} error={errors?.name} />
-          <QField id="qd-email" name="email" type="email" label="Email" placeholder="jane@company.com" defaultValue={quoteContext?.contact?.email} error={errors?.email} />
-          <QField id="qd-phone" name="phone" type="tel" label="Phone (optional)" placeholder={CONTACT.phoneDisplay} defaultValue={quoteContext?.contact?.phone} error={errors?.phone} />
+          <QField
+            id="qd-name"
+            name="name"
+            label="Full name"
+            placeholder="Jane Smith"
+            defaultValue={quoteContext?.contact?.name}
+            error={errors?.name}
+          />
+          <QField
+            id="qd-email"
+            name="email"
+            type="email"
+            label="Email"
+            placeholder="jane@company.com"
+            defaultValue={quoteContext?.contact?.email}
+            error={errors?.email}
+          />
+          <QField
+            id="qd-phone"
+            name="phone"
+            type="tel"
+            label="Phone (optional)"
+            placeholder={CONTACT.phoneDisplay}
+            defaultValue={quoteContext?.contact?.phone}
+            error={errors?.phone}
+          />
           {install ? (
             <QField
               id="qd-address"
@@ -114,10 +175,17 @@ export function QuoteAside() {
             />
           ) : null}
           <div className="flex flex-col gap-2">
-            <Label htmlFor="qd-message" className="type-caption-strong text-ink">
+            <Label
+              htmlFor="qd-message"
+              className="type-caption-strong text-ink"
+            >
               {forProduct ? (
                 <>
-                  {quoteContext?.details ? 'Anything we should know' : pricing ? 'Other parts, sizes or layout' : 'Anything we should know'}{' '}
+                  {quoteContext?.details
+                    ? 'Anything we should know'
+                    : pricing
+                      ? 'Other parts, sizes or layout'
+                      : 'Anything we should know'}{' '}
                   <span className="type-caption font-normal text-ink-muted">
                     (optional)
                   </span>
@@ -135,13 +203,13 @@ export function QuoteAside() {
                   ? quoteContext?.details
                     ? 'Ceiling height, timeline, changes to the layout…'
                     : service
-                    ? 'What’s the job? Appliance, panel size, symptoms, timeline…'
-                    : pricing
-                    ? 'e.g. 6 × 4 ft sections, 4 × L connectors, or the room size'
-                    : 'Ceiling height, access, timeline…'
+                      ? 'What’s the job? Appliance, panel size, symptoms, timeline…'
+                      : pricing
+                        ? 'e.g. 6 × 4 ft sections, 4 × L connectors, or the room size'
+                        : 'Ceiling height, access, timeline…'
                   : 'Tell us about the space, scope, and timeline'
               }
-              className="rounded-[2px] type-body"
+              className="rounded-sm type-body"
               aria-invalid={Boolean(errors?.message)}
             />
             {errors?.message ? (
@@ -153,19 +221,21 @@ export function QuoteAside() {
               install a fixture they already picked has made those choices. */}
           {forProduct ? null : <LightingPreferences />}
 
-          <div className="flex items-start gap-3">
+          <div className="flex min-h-11 items-center gap-3">
             <Checkbox
               id="qd-consent"
               name="consent"
-              className="mt-1"
               checked={consent}
               onCheckedChange={(v) => setConsent(v === true)}
             />
-            <Label htmlFor="qd-consent" className="type-caption font-normal text-ink-muted">
+            <Label
+              htmlFor="qd-consent"
+              className="type-caption block min-h-11 py-3 font-normal text-ink-muted"
+            >
               I agree to the{' '}
               <Link
                 to="/privacy-policy"
-                className="text-primary underline-offset-4 hover:underline"
+                className="text-primary underline underline-offset-4"
               >
                 Privacy Policy
               </Link>
@@ -192,8 +262,8 @@ export function QuoteAside() {
               : service
                 ? 'Request estimate'
                 : install
-                ? 'Request install quote'
-                : 'Request a quote'}
+                  ? 'Request install quote'
+                  : 'Request a quote'}
           </Button>
         </fetcher.Form>
       )}
@@ -212,7 +282,7 @@ const SHAPES = ['Straight line', 'L-shape', 'Rectangle', 'Grid', 'Custom'];
 
 function LightingPreferences() {
   return (
-    <details className="rounded-[2px] border border-hairline">
+    <details className="rounded-sm border border-hairline">
       <summary className="type-caption-strong cursor-pointer select-none px-4 py-3 text-ink">
         Lighting preferences{' '}
         <span className="type-caption font-normal text-ink-muted">
@@ -221,8 +291,18 @@ function LightingPreferences() {
       </summary>
       <div className="flex flex-col gap-4 border-t border-hairline p-4">
         <div className="grid grid-cols-2 gap-4">
-          <QSelect id="qd-direction" name="direction" label="Light direction" options={DIRECTIONS} />
-          <QSelect id="qd-dimming" name="dimming" label="Dimming" options={DIMMING} />
+          <QSelect
+            id="qd-direction"
+            name="direction"
+            label="Light direction"
+            options={DIRECTIONS}
+          />
+          <QSelect
+            id="qd-dimming"
+            name="dimming"
+            label="Dimming"
+            options={DIMMING}
+          />
         </div>
         <QSelect id="qd-shape" name="shape" label="Geometry" options={SHAPES} />
         <div className="flex flex-col gap-2">
@@ -236,7 +316,7 @@ function LightingPreferences() {
             min={0}
             inputMode="numeric"
             placeholder="e.g. 24"
-            className="h-11 rounded-[2px] type-body"
+            className="h-11 rounded-sm type-body"
           />
         </div>
       </div>
@@ -264,7 +344,7 @@ function QSelect({
         id={id}
         name={name}
         defaultValue=""
-        className="h-11 rounded-[2px] border border-hairline bg-canvas px-3 type-body text-ink"
+        className="h-11 rounded-sm border border-hairline bg-canvas px-3 type-body text-ink"
       >
         <option value="">No preference</option>
         {options.map((o) => (
@@ -303,12 +383,28 @@ function QField({
         id={id}
         name={name}
         type={type}
+        autoComplete={
+          name === 'address'
+            ? 'street-address'
+            : name === 'phone'
+              ? 'tel'
+              : name
+        }
+        aria-describedby={error ? `${id}-error` : undefined}
         placeholder={placeholder}
         defaultValue={defaultValue}
         aria-invalid={Boolean(error)}
-        className="h-11 rounded-[2px] type-body"
+        className="h-11 rounded-sm type-body"
       />
-      {error ? <p className="type-caption text-destructive">{error}</p> : null}
+      {error ? (
+        <p
+          role="alert"
+          id={`${id}-error`}
+          className="type-caption text-destructive"
+        >
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

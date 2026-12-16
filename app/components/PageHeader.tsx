@@ -1,5 +1,4 @@
 import {Link} from 'react-router';
-import {ChevronLeft} from 'lucide-react';
 import {cn} from '~/lib/utils';
 
 /**
@@ -27,17 +26,14 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <header
-      className={cn(border && 'border-b border-hairline', className)}
-    >
+    <header className={cn(border && 'border-b border-hairline', className)}>
       <div className="container-page pt-9 pb-8 md:pt-14 md:pb-11">
         {back ? (
           <Link
             to={back.to}
             prefetch="intent"
-            className="type-caption mb-5 inline-flex items-center gap-1 text-ink-subtle transition-colors hover:text-ink"
+            className="press type-caption -mt-3 mb-2 inline-flex min-h-11 min-w-11 items-center text-ink-subtle underline-offset-4 hover:text-ink hover:underline"
           >
-            <ChevronLeft className="size-4" />
             {back.label}
           </Link>
         ) : null}
@@ -48,9 +44,7 @@ export function PageHeader({
               <p className="type-body mt-3 text-ink-muted">{description}</p>
             ) : null}
           </div>
-          {actions ? (
-            <div className="shrink-0 sm:pb-1.5">{actions}</div>
-          ) : null}
+          {actions ? <div className="shrink-0 sm:pb-1.5">{actions}</div> : null}
         </div>
       </div>
     </header>

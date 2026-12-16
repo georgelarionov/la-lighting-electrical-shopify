@@ -1,5 +1,4 @@
 import {Link} from 'react-router';
-import {ArrowUpRight} from 'lucide-react';
 import {PROMISE_ITEMS} from '~/lib/site';
 
 export function PromiseSection() {
@@ -16,7 +15,6 @@ export function PromiseSection() {
                   className="press flex min-h-14 items-center justify-between gap-3 underline-offset-4 hover:underline md:inline-flex md:min-h-11"
                 >
                   {title}
-                  <ArrowUpRight size={18} strokeWidth={1.5} aria-hidden />
                 </Link>
               </h3>
               <p className="type-body mt-1 hidden max-w-[36ch] text-ink-muted md:block">

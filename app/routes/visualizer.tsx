@@ -3,7 +3,6 @@ import {Link, useLoaderData, useSearchParams} from 'react-router';
 import {CatalogImage} from '~/components/catalog/CatalogImage';
 import {
   AlertCircle,
-  ArrowRight,
   Check,
   Download,
   ImageUp,
@@ -24,7 +23,7 @@ import {useAside} from '~/components/Aside';
 import {Compare} from '~/components/Compare';
 import {SmsConsent} from '~/components/SmsConsent';
 import {seo} from '~/lib/seo';
-import {isListed} from '~/lib/catalog';
+import {isListed, productCardTitle, productCardUrl} from '~/lib/catalog';
 import {ALS_HANDLE} from '~/lib/als';
 import {FTC_HANDLE} from '~/lib/ftc';
 import {LISTING_FRAGMENT} from '~/lib/fragments';
@@ -55,7 +54,11 @@ export async function loader({context}: Route.LoaderArgs) {
     .filter(isListed)
     .filter((p) => p.productType !== 'Lighting Accessories')
     .sort((a, b) => rank(a.handle) - rank(b.handle))
-    .map(({handle, title, featuredImage}) => ({handle, title, featuredImage}));
+    .map(({handle, title, featuredImage}) => ({
+      handle,
+      title: productCardTitle({handle, title}),
+      featuredImage,
+    }));
   const viz = context.session.get('viz') as
     | {lead?: Lead; used?: number}
     | undefined;
@@ -305,7 +308,7 @@ export default function Visualizer() {
     open('quote', {
       productTitle: product.title,
       quantity: 1,
-      path: '/products/' + product.handle,
+      path: productCardUrl(product.handle),
       kind: 'pricing',
       contact: lead ?? undefined,
     });
@@ -558,7 +561,7 @@ export default function Visualizer() {
                   className="button-primary mt-4 w-full"
                   onClick={() => goTo(1)}
                 >
-                  Keep this photo <ArrowRight size={16} aria-hidden />
+                  Keep this photo
                 </button>
               )}
 
@@ -723,8 +726,8 @@ export default function Visualizer() {
                       Get a quote
                     </button>
                   </div>
-                  <Link to={'/products/' + handle} className="link-line">
-                    View fixture <ArrowRight size={16} aria-hidden />
+                  <Link to={productCardUrl(handle)} className="link-line">
+                    View fixture
                   </Link>
                   {!busy && (
                     <p className="type-fine text-ink-subtle">
@@ -886,7 +889,7 @@ export default function Visualizer() {
                 className="button-primary grow"
                 onClick={() => goTo(step + 1)}
               >
-                Continue <ArrowRight size={16} aria-hidden />
+                Continue
               </button>
             </div>
           )}

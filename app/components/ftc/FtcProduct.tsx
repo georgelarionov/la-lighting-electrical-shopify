@@ -11,6 +11,7 @@ import type {ProductFragment} from 'storefrontapi.generated';
 import {AddToCartButton} from '~/components/AddToCartButton';
 import {useAside} from '~/components/Aside';
 import {ALS_HANDLE} from '~/lib/als';
+import {productCardUrl} from '~/lib/catalog';
 import {B2BMoney, b2bPrice, useB2B} from '~/lib/b2b';
 
 import {
@@ -187,7 +188,7 @@ export function FtcProduct({
         </Link>
         <ChevronRight size={14} aria-hidden />
         <span aria-current="page" className="truncate text-ink-muted">
-          ECO Linear Pendant
+          {FTC_COPY.title}
         </span>
       </nav>
 
@@ -421,10 +422,10 @@ export function FtcProduct({
                     <>
                       {' '}
                       <Link
-                        to={`/products/${ALS_HANDLE}`}
+                        to={productCardUrl(ALS_HANDLE)}
                         className="link-line"
                       >
-                        See ALS
+                        Design an ALS layout in 3D
                       </Link>
                     </>
                   )}
@@ -665,7 +666,7 @@ function Gallery({finish}: {finish: string}) {
       <button
         type="button"
         {...controls}
-        className="group media-frame block aspect-[3/2] w-full cursor-zoom-in bg-tile focus-visible:-outline-offset-4"
+        className="group media-frame block aspect-[3/2] w-full bg-tile focus-visible:-outline-offset-4"
         onClick={() => {
           setZoomed(true);
           zoomRef.current?.showModal();

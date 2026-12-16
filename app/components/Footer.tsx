@@ -1,7 +1,7 @@
 import {useId, useState} from 'react';
 import {Link, useFetcher} from 'react-router';
 import type {NavQuery} from 'storefrontapi.generated';
-import {ChevronDown} from 'lucide-react';
+import {Minus, Plus} from 'lucide-react';
 import {buildNav} from '~/lib/nav';
 import {
   COMPANY_NAME,
@@ -66,23 +66,26 @@ export function Footer({
             </details>
           </section>
         </div>
-        <address className="flex flex-wrap items-center justify-between gap-x-6 border-y border-hairline py-4 type-caption not-italic">
-          <a className={linkStyle} href={CONTACT.phoneHref}>
+        <address className="grid justify-items-center gap-x-6 border-y border-hairline py-4 type-caption not-italic md:grid-cols-[1fr_auto_1fr] md:items-center md:max-lg:text-fine">
+          <a
+            className={`${linkStyle} md:justify-self-start`}
+            href={CONTACT.phoneHref}
+          >
             {CONTACT.phoneDisplay}
           </a>
           <a
-            className={`${linkStyle} max-w-full wrap-anywhere`}
+            className={`${linkStyle} max-w-full wrap-anywhere text-center`}
             href={`mailto:${CONTACT.emailSales}`}
           >
             {CONTACT.emailSales}
           </a>
           <a
-            className={linkStyle}
+            className={`${linkStyle} md:justify-self-end`}
             href={CONTACT.mapHref}
             target="_blank"
             rel="noopener noreferrer"
           >
-            <span>
+            <span className="text-center md:text-right">
               {CONTACT.addressLine1},{' '}
               <span className="whitespace-nowrap">{CONTACT.addressLine2}</span>
             </span>
@@ -99,7 +102,10 @@ export function Footer({
               </Link>
             ))}
           </div>
-          <nav aria-label="Social media" className="flex flex-wrap gap-x-5">
+          <nav
+            aria-label="Social media"
+            className="grid grid-cols-2 gap-x-5 min-[380px]:flex min-[380px]:flex-wrap"
+          >
             {SOCIAL.map(({href, label}) => (
               <a
                 key={href}
@@ -133,15 +139,17 @@ function FooterColumn({
         <span className="hidden sm:inline">{heading}</span>
         <button
           type="button"
-          className="flex min-h-12 w-full items-center justify-between sm:hidden"
+          className="press flex min-h-12 w-full items-center justify-between sm:hidden"
           aria-expanded={expanded}
           aria-controls={id}
           onClick={() => setExpanded(!expanded)}
         >
           {heading}
-          <ChevronDown
-            className={`size-4 motion-safe:transition-transform duration-150 ease-out ${expanded ? 'rotate-180' : ''}`}
-          />
+          {expanded ? (
+            <Minus className="size-4" />
+          ) : (
+            <Plus className="size-4" />
+          )}
         </button>
       </h2>
       <ul

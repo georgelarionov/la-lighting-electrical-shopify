@@ -6,24 +6,23 @@
  * Copy follows the owner's services brief (LALE_Website_Electrical_Services_EN.pdf)
  * and starting prices from the owner's flyer (2026-12). `lighting-design` has no
  * `detail`: it keeps its own bespoke page in `routes/services.$handle.tsx`.
- * Imagery in `app/assets/svc/` is generated illustration, not our installs.
  */
-import design from '~/assets/mp/svc-design.jpg?url';
-import ceilingLight from '~/assets/svc/ceiling-light.jpg?url';
-import ceilingFan from '~/assets/svc/ceiling-fan.jpg?url';
-import outdoor from '~/assets/svc/outdoor-lighting.jpg?url';
-import recessed from '~/assets/svc/recessed-lighting.jpg?url';
-import architectural from '~/assets/svc/architectural-led.jpg?url';
-import commercial from '~/assets/svc/commercial-lighting.jpg?url';
-import panel from '~/assets/svc/panel-upgrade.jpg?url';
-import subpanel from '~/assets/svc/subpanel.jpg?url';
-import ev from '~/assets/svc/ev-charger.jpg?url';
-import circuits from '~/assets/svc/dedicated-circuits.jpg?url';
-import wiring from '~/assets/svc/wiring-rewiring.jpg?url';
-import troubleshooting from '~/assets/svc/troubleshooting.jpg?url';
-import outlets from '~/assets/svc/outlets-switches.jpg?url';
-import grounding from '~/assets/svc/grounding-surge.jpg?url';
-import permits from '~/assets/svc/permits.jpg?url';
+import design from '~/assets/svc-studio/design.jpg?url';
+import ceilingLight from '~/assets/svc-studio/ceiling-light.jpg?url';
+import ceilingFan from '~/assets/svc-studio/ceiling-fan.jpg?url';
+import outdoor from '~/assets/svc-studio/outdoor.jpg?url';
+import recessed from '~/assets/svc-studio/recessed.jpg?url';
+import architectural from '~/assets/svc-studio/architectural.jpg?url';
+import commercial from '~/assets/svc-studio/commercial.jpg?url';
+import panel from '~/assets/svc-studio/panel.jpg?url';
+import subpanel from '~/assets/svc-studio/subpanel.jpg?url';
+import ev from '~/assets/svc-studio/ev.jpg?url';
+import circuits from '~/assets/svc-studio/circuits.jpg?url';
+import wiring from '~/assets/svc-studio/wiring.jpg?url';
+import troubleshooting from '~/assets/svc-studio/troubleshooting.jpg?url';
+import outlets from '~/assets/svc-studio/outlets.jpg?url';
+import grounding from '~/assets/svc-studio/grounding.jpg?url';
+import permits from '~/assets/svc-studio/permits.jpg?url';
 
 export type SvcCat = 'Lighting' | 'Power' | 'Repairs';
 
@@ -58,7 +57,7 @@ export type ServiceEntry = {
 };
 
 export const PRICE_FOOTNOTE =
-  'Starting prices. Final pricing depends on project scope, materials, and permit requirements.';
+  'Final pricing depends on the scope of work, materials and permits.';
 
 export const SERVICES: ServiceEntry[] = [
   /* ── Lighting ─────────────────────────────────────────── */
@@ -66,7 +65,7 @@ export const SERVICES: ServiceEntry[] = [
     id: 'lighting-design',
     cat: 'Lighting',
     name: 'Lighting Design',
-    blurb: 'A free photometric plan — layout, fixture list and spacing for your exact space.',
+    blurb: 'A fixture list and spacing plan for your space.',
     img: design,
     price: 'free',
   },
@@ -324,11 +323,11 @@ export const SERVICES: ServiceEntry[] = [
     id: 'panel-upgrades',
     cat: 'Power',
     name: 'Panel Upgrades & Replacements',
-    blurb: '100A, 125A and 200A upgrades, main panel replacements and service equipment — permitted and coordinated with your utility.',
+    blurb: '100A, 125A and 200A panels, including permits.',
     img: panel,
     price: {from: 4500, note: '100A to 200A panel upgrade'},
     detail: {
-      lead: 'An outdated or undersized panel limits what your property can run. We upgrade or replace it, pull the permit, and coordinate the shutoff and reconnection with your utility.',
+      lead: 'We check how much power you need and upgrade or replace your panel. We also handle the permit and schedule the shutoff with your utility.',
       overview: [
         'Panel upgrades usually start with something new — an EV charger, a heat pump, a kitchen remodel, an ADU — or with equipment that is old, damaged or no longer safe. We begin with a load assessment, so the new service is sized for what you run now and what you plan to add.',
         'We handle 100-amp, 125-amp and 200-amp upgrades, main panel replacements and service equipment improvements for homes and small commercial properties, including the permit with LADBS or your local building department and service coordination with LADWP or Southern California Edison.',
@@ -408,7 +407,7 @@ export const SERVICES: ServiceEntry[] = [
     id: 'ev-charger-installation',
     cat: 'Power',
     name: 'EV Charger Installation',
-    blurb: 'Hardwired Level 2 chargers and 240V EV outlets, with a panel capacity check before we start.',
+    blurb: 'Level 2 chargers and 240V outlets, with a panel check.',
     img: ev,
     price: {from: 850},
     detail: {
@@ -697,7 +696,7 @@ export const SERVICES: ServiceEntry[] = [
 
 /** How an electrical job runs — shared by /services and every detail page. */
 export const SERVICE_STEPS = [
-  {n: '01', t: 'Request', d: 'Call, text or send the form — tell us what you need, a few photos help.'},
+  {n: '01', t: 'Request', d: 'Tell us what you need and where the work will take place.'},
   {n: '02', t: 'Estimate', d: 'We confirm the scope, with a site visit when it’s needed, and send a written estimate.'},
   {n: '03', t: 'Permit & schedule', d: 'We pull any permits and coordinate with LADWP or SCE when the utility is involved.'},
   {n: '04', t: 'Install & inspect', d: 'Our licensed C-10 crew does the work, cleans up and meets the inspector.'},

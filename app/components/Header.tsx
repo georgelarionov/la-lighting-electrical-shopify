@@ -7,10 +7,7 @@ import {
 } from '@shopify/hydrogen';
 import type {NavQuery, CartApiQueryFragment} from 'storefrontapi.generated';
 import {
-  DraftingCompass,
   Menu as MenuIcon,
-  PanelTop,
-  PlugZap,
   Search,
   ShoppingBag,
   UserRound,
@@ -48,6 +45,7 @@ interface HeaderProps {
  */
 export function Header({cart, nav, isLoggedIn}: HeaderProps) {
   const {open} = useAside();
+  const [panel, setPanel] = useState('');
   const categories = buildNav(nav);
 
   const categoryItems = categories.map((c) => ({
@@ -69,26 +67,28 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
 
   // Services lead with the free lighting plan (the magnet) and the two biggest
   // electrical jobs (panel upgrade, EV charger) — owner's pick, 2026-12.
-  const icons = {
-    'lighting-design': DraftingCompass,
-    'panel-upgrades': PanelTop,
-    'ev-charger-installation': PlugZap,
-  };
-  const serviceItems = SERVICES.map((s) => {
-    const Icon = icons[s.id as keyof typeof icons];
-    return {
-      key: s.id,
-      title: s.name,
-      blurb: s.blurb,
-      url: `/services/${s.id}`,
-      thumb: Icon && (
-        <span className="grid h-full place-items-center text-ink-muted">
-          <Icon aria-hidden className="size-6 nav:size-10" strokeWidth={1.25} />
-        </span>
-      ),
-    };
-  });
-  const FEATURED_SERVICES = Object.keys(icons);
+  const FEATURED_SERVICES = [
+    'lighting-design',
+    'panel-upgrades',
+    'ev-charger-installation',
+  ];
+  const serviceItems = SERVICES.map((s) => ({
+    key: s.id,
+    title: s.name,
+    blurb: s.blurb,
+    url: `/services/${s.id}`,
+    thumb: (
+      <img
+        src={s.img}
+        alt=""
+        width={1200}
+        height={1200}
+        className="size-full object-contain p-[6%]"
+        loading="lazy"
+        decoding="async"
+      />
+    ),
+  }));
   const serviceFeatured = FEATURED_SERVICES.map((id) =>
     serviceItems.find((s) => s.key === id),
   ).filter((s): s is (typeof serviceItems)[number] => Boolean(s));
@@ -109,6 +109,8 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
             renders open content into it wherever it sits, so it hangs off
             `relative` on Root and spans the full bar. */}
         <NavigationMenu.Root
+          value={panel}
+          onValueChange={setPanel}
           delayDuration={120}
           aria-label="Primary"
           className="relative"
@@ -120,7 +122,10 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
             </div>
 
             {/* Primary nav — centered, desktop only */}
-            <NavigationMenu.List className="hidden list-none items-center justify-center gap-3 nav:flex xl:gap-5 2xl:gap-7">
+            <NavigationMenu.List
+              onClick={() => setPanel('')}
+              className="hidden list-none items-center justify-center gap-3 nav:flex xl:gap-5 2xl:gap-7"
+            >
               {PRIMARY_NAV.map((item) => {
                 if (item.mega === 'catalog') {
                   return (
@@ -128,6 +133,7 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
                       key={item.to}
                       label={item.label}
                       href={item.to}
+                      onOpen={setPanel}
                       featuredHeading="Shop by system"
                       featured={categoryItems.filter((c) => c.featured)}
                       restHeading="More categories"
@@ -155,6 +161,7 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
                       key={item.to}
                       label={item.label}
                       href={item.to}
+                      onOpen={setPanel}
                       featuredHeading="Most requested"
                       featured={serviceFeatured}
                       restHeading="All services"

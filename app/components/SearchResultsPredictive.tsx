@@ -1,6 +1,10 @@
 import {Link, useFetcher, type Fetcher} from 'react-router';
-import {CatalogImage} from '~/components/catalog/CatalogImage';
-import {B2BMoney} from '~/lib/b2b';
+import {
+  CatalogImage,
+  ConfiguratorHint,
+} from '~/components/catalog/CatalogImage';
+import {productCardTitle, productCardUrl} from '~/lib/catalog';
+import {VariantPrice} from '~/components/catalog/VariantPrice';
 import React, {useRef, useEffect} from 'react';
 import {
   getEmptyPredictiveSearchResult,
@@ -30,6 +34,7 @@ type SearchResultsPredictiveArgs = Pick<
 > & {
   state: Fetcher['state'];
   closeSearch: () => void;
+  error?: string;
 };
 
 type PartialPredictiveSearchResult<
@@ -74,6 +79,7 @@ export function SearchResultsPredictive({
     closeSearch,
     inputRef,
     state: fetcher.state,
+    error: fetcher.data?.error,
     term,
     total,
   });
@@ -208,7 +214,7 @@ function SearchResultsPredictiveProducts({
       <ul>
         {products.map((product) => {
           const productUrl = urlWithTrackingParams({
-            baseUrl: `/products/${product.handle}`,
+            baseUrl: productCardUrl(product.handle),
             trackingParams: product.trackingParameters,
             term: term.current,
           });
@@ -228,15 +234,11 @@ function SearchResultsPredictiveProducts({
                     />
                   </div>
                 )}
-                <div>
-                  <p>{product.title}</p>
+                <div className="min-w-0 wrap-anywhere">
+                  <p>{productCardTitle(product)}</p>
+                  <ConfiguratorHint handle={product.handle} />
                   {variant && (
-                    <div className="flex flex-wrap gap-x-2 text-ink-muted tabular-nums">
-                      <B2BMoney
-                        data={variant.price}
-                        prices={variant.b2bPrices?.value}
-                      />
-                    </div>
+                    <VariantPrice handle={product.handle} variant={variant} />
                   )}
                 </div>
               </Link>

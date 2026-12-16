@@ -1,5 +1,5 @@
 import {useId, useRef, useState} from 'react';
-import {ChevronsLeftRight} from 'lucide-react';
+import {GripVertical} from 'lucide-react';
 import {cn} from '~/lib/utils';
 
 /** Before/after: drag (or arrow keys) to wipe between the two images. */
@@ -37,7 +37,7 @@ export function Compare({
       aria-valuenow={Math.round(pos)}
       aria-valuetext={`${Math.round(pos)}% before, ${Math.round(100 - pos)}% ${afterLabel}`}
       aria-describedby={instructions}
-      className="group absolute inset-0 cursor-ew-resize overflow-hidden select-none focus-visible:-outline-offset-4 focus-visible:outline-white"
+      className="group absolute inset-0 overflow-hidden select-none focus-visible:-outline-offset-4 focus-visible:outline-white"
       style={{touchAction: 'pan-y'}}
       onPointerDown={(e) => {
         if (!e.isPrimary || e.button !== 0) return;
@@ -72,7 +72,7 @@ export function Compare({
         draggable={false}
         className={cn(
           'absolute inset-0 size-full object-cover',
-          !hint && 'motion-safe:animate-[fadeIn_500ms_var(--ease-out)]',
+          !hint && 'motion-safe:animate-[fadeIn_200ms_var(--ease-out)]',
         )}
       />
       {/* Equal and opposite translations move the seam while keeping both
@@ -95,16 +95,20 @@ export function Compare({
         style={{transform: `translateX(${pos}%)`}}
       >
         <div className="h-full w-0.5 -translate-x-1/2 bg-white/90" />
+      </div>
+      {/* Keep the grip fully visible at both keyboard and drag limits. */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{transform: `translateX(clamp(1.5rem, ${pos}%, 100% - 1.5rem))`}}
+      >
         <div className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2">
           <span
             className={cn(
-              'grid place-items-center rounded-full bg-white text-ink shadow-lg',
-              hint
-                ? 'size-11 motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out motion-safe:group-hover:scale-105 motion-safe:group-active:scale-95'
-                : 'size-10',
+              'grid size-11 place-items-center rounded-full bg-white text-ink shadow-lg',
+              'motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out motion-safe:group-hover:scale-105 motion-safe:group-active:scale-95',
             )}
           >
-            <ChevronsLeftRight className="size-4" aria-hidden />
+            <GripVertical className="size-4" aria-hidden />
           </span>
           {hint && (
             <span

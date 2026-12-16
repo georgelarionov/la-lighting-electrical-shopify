@@ -1,19 +1,15 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
+import {Link} from 'react-router';
 import {Image} from '@shopify/hydrogen';
 import {AddToCartButton} from '~/components/AddToCartButton';
 import {useAside} from '~/components/Aside';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Lightbulb,
-  LightbulbOff,
-  PencilRuler,
-} from 'lucide-react';
+import {Lightbulb, LightbulbOff, PencilRuler} from 'lucide-react';
 import {b2bPrice, useB2B} from '~/lib/b2b';
 import {useAlsCartSections} from '~/lib/useAlsCartSections';
 import {cn} from '~/lib/utils';
 import {
   ALS_COPY,
+  ALS_HANDLE,
   BUILDERS,
   MAX_RUN,
   OUTPUT,
@@ -466,14 +462,28 @@ export function AlsDesign({
         aria-label="Layout options"
         className="als-options"
       >
-        <h1
+        <div
           className={cn(
-            'als-name type-display-sm mb-5',
-            step > 0 && 'max-lg:sr-only',
+            'mb-3 flex flex-wrap items-center justify-between gap-x-3',
+            step > 0 && 'max-lg:contents',
           )}
         >
-          ALS 3D builder
-        </h1>
+          <h1
+            className={cn(
+              'als-name type-display-sm',
+              step > 0 && 'max-lg:sr-only',
+            )}
+          >
+            ALS 3D builder
+          </h1>
+          <Link
+            to={`/products/${ALS_HANDLE}`}
+            prefetch="intent"
+            className={cn('link-line', step > 0 && 'max-lg:hidden')}
+          >
+            Product details
+          </Link>
+        </div>
         {group(
           0,
           <>
@@ -803,11 +813,11 @@ export function AlsDesign({
           {step > 0 && (
             <button
               type="button"
-              aria-label="Previous step"
+              aria-label={`Back to ${STEPS[step - 1]}`}
               onClick={() => go(step - 1)}
-              className="press grid size-11 place-items-center"
+              className="press type-caption-strong grid min-h-11 min-w-11 place-items-center hover:underline"
             >
-              <ChevronLeft size={19} />
+              Back
             </button>
           )}
           {step < 5 && (
@@ -817,7 +827,6 @@ export function AlsDesign({
               onClick={() => go(step + 1)}
             >
               {step === 4 ? 'Review' : 'Next'}
-              <ChevronRight size={17} />
             </button>
           )}
         </nav>
