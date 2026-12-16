@@ -1,5 +1,6 @@
 import {Link} from 'react-router';
-import {Image, Pagination} from '@shopify/hydrogen';
+import {Pagination} from '@shopify/hydrogen';
+import {CatalogImage} from '~/components/catalog/CatalogImage';
 import {B2BMoney} from '~/lib/b2b';
 import {urlWithTrackingParams, type RegularSearchReturn} from '~/lib/search';
 
@@ -17,17 +18,13 @@ type SearchResultsProps = RegularSearchReturn & {
 const sectionHeadingClass =
   'type-body-strong border-b border-hairline pb-3 text-ink';
 const linkRowClass =
-  'block border-b border-hairline py-3 type-body text-ink transition-colors hover:text-primary';
+  'block border-b border-hairline py-3 type-body text-ink underline-offset-4 hover:underline wrap-anywhere';
 
 export function SearchResults({
   term,
   result,
   children,
 }: Omit<SearchResultsProps, 'error' | 'type'>) {
-  if (!result?.total) {
-    return null;
-  }
-
   return children({...result.items, term});
 }
 
@@ -107,7 +104,8 @@ function SearchResultsProducts({
   term,
   products,
 }: PartialSearchResult<'products'>) {
-  if (!products?.nodes.length) {
+  const {hasNextPage, hasPreviousPage} = products.pageInfo;
+  if (!products.nodes.length && !hasNextPage && !hasPreviousPage) {
     return null;
   }
 
@@ -123,8 +121,7 @@ function SearchResultsProducts({
               term,
             });
 
-            const price = product?.selectedOrFirstAvailableVariant?.price;
-            const image = product?.selectedOrFirstAvailableVariant?.image;
+            const variant = product.selectedOrFirstAvailableVariant;
 
             return (
               <Link
@@ -133,25 +130,27 @@ function SearchResultsProducts({
                 to={productUrl}
                 key={product.id}
               >
-                <div className="size-16 shrink-0 overflow-hidden rounded-[2px] border border-hairline bg-parchment">
-                  {image && (
-                    <Image
-                      data={image}
-                      alt={product.title}
-                      aspectRatio="1/1"
-                      sizes="64px"
-                      className="h-full w-full object-cover"
+                <div className="media-frame size-20 shrink-0 bg-tile">
+                  {product.featuredImage && (
+                    <CatalogImage
+                      handle={product.handle}
+                      image={product.featuredImage}
+                      alt=""
+                      sizes="80px"
                     />
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="type-body-strong truncate text-ink transition-colors group-hover:text-primary">
+                  <p className="type-body-strong wrap-anywhere text-ink underline-offset-4 group-hover:underline">
                     {product.title}
                   </p>
-                  {price && (
-                    <span className="type-caption text-ink-subtle">
-                      <B2BMoney data={price} />
-                    </span>
+                  {variant && (
+                    <div className="type-caption mt-1 flex flex-wrap gap-x-2 text-ink-muted tabular-nums">
+                      <B2BMoney
+                        data={variant.price}
+                        prices={variant.b2bPrices?.value}
+                      />
+                    </div>
                   )}
                 </div>
               </Link>
@@ -161,14 +160,22 @@ function SearchResultsProducts({
           return (
             <div>
               <div className="mb-4 flex justify-center empty:mb-0">
-                <PreviousLink className="type-caption-strong text-primary">
-                  {isLoading ? 'Loading…' : <span>↑ Load previous</span>}
+                <PreviousLink className="link-line">
+                  {isLoading ? 'Loading…' : <span>Load previous</span>}
                 </PreviousLink>
               </div>
-              <div className="mt-1">{ItemsMarkup}</div>
+              <div className="mt-1">
+                {nodes.length ? (
+                  ItemsMarkup
+                ) : (
+                  <p className="type-body text-ink-muted">
+                    No matching products on this page.
+                  </p>
+                )}
+              </div>
               <div className="mt-6 flex justify-center empty:mt-0">
-                <NextLink className="type-caption-strong text-primary">
-                  {isLoading ? 'Loading…' : <span>Load more ↓</span>}
+                <NextLink className="link-line">
+                  {isLoading ? 'Loading…' : <span>Load more</span>}
                 </NextLink>
               </div>
             </div>
@@ -179,10 +186,13 @@ function SearchResultsProducts({
   );
 }
 
-function SearchResultsEmpty() {
+function SearchResultsEmpty({term}: {term: string}) {
   return (
-    <p className="type-body text-ink-muted">
-      No results. Try a different search.
-    </p>
+    <div className="type-body text-ink-muted">
+      {term && <p>No results. Try a different search.</p>}
+      <Link to="/collections" className="link-line">
+        Browse the catalog
+      </Link>
+    </div>
   );
 }

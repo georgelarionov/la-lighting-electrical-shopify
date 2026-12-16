@@ -14,6 +14,7 @@ import {
 import type {Route} from './+types/root';
 import {seo, localBusinessLd} from '~/lib/seo';
 import {NAV_QUERY} from '~/lib/fragments';
+import {listedNav} from '~/lib/nav';
 import {getB2B} from '~/lib/b2b.server';
 import tailwindStyles from '~/styles/tailwind.css?url';
 import resetStyles from '~/styles/reset.css?url';
@@ -23,6 +24,8 @@ import {PageLayout} from './components/PageLayout';
 // constant (`false` in the Oxygen prod build), so this import and its render
 // are dead-code-eliminated from production — it only ever runs on localhost.
 import {Agentation} from 'agentation';
+
+const showAnnotations = false;
 
 export type RootLoader = typeof loader;
 
@@ -122,8 +125,8 @@ async function loadCriticalData({context}: Route.LoaderArgs) {
 
   const [nav, isLoggedIn, b2b] = await Promise.all([
     // Category chrome for the header mega-menu and the footer Shop column.
-    // Long-cached: collections change on merchandising time, not per request.
-    storefront.query(NAV_QUERY, {cache: storefront.CacheLong()}),
+    // Match the catalog's cache lifetime as specs and images arrive.
+    storefront.query(NAV_QUERY).then(listedNav),
     // Both drive first paint (the header's Sign in/Account link and every
     // price on the page), so they are not deferred. isLoggedIn is a session
     // read; the B2B identity is one call per login, then session-cached.
@@ -155,7 +158,7 @@ export function Layout({children}: {children?: React.ReactNode}) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
-        <meta name="theme-color" content="#171a20" />
+        <meta name="theme-color" content="#161616" />
         <link rel="stylesheet" href={resetStyles}></link>
         <link rel="stylesheet" href={appStyles}></link>
         <link rel="stylesheet" href={tailwindStyles}></link>
@@ -172,8 +175,7 @@ export function Layout({children}: {children?: React.ReactNode}) {
       </head>
       <body>
         {children}
-        {/* ponytail: temporarily hidden; restore `import.meta.env.DEV &&` to bring it back */}
-        {false && <Agentation />}
+        {import.meta.env.DEV && showAnnotations && <Agentation />}
         {/* Zoho SalesIQ chat widget (hosts allowlisted in app/entry.server.tsx CSP). */}
         <script
           nonce={nonce}

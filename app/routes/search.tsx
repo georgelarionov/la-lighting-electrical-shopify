@@ -13,6 +13,9 @@ import type {
   PredictiveSearchQuery,
 } from 'storefrontapi.generated';
 import {COMPANY_NAME} from '~/lib/site';
+import {LISTING_FRAGMENT} from '~/lib/fragments';
+import {isListed} from '~/lib/catalog';
+import {listedCategories} from '~/lib/nav';
 import {seo} from '~/lib/seo';
 
 export const meta: Route.MetaFunction = ({location}) => {
@@ -45,6 +48,9 @@ export async function loader({request, context}: Route.LoaderArgs) {
 export default function SearchPage() {
   const {type, term, result, error} = useLoaderData<typeof loader>();
   if (type === 'predictive') return null;
+  const {hasNextPage, hasPreviousPage} = result.items.products.pageInfo;
+  // A page can contain only hidden products. Keep its pagination links live.
+  const empty = !result.total && !hasNextPage && !hasPreviousPage;
 
   return (
     <div className="bg-canvas">
@@ -55,16 +61,14 @@ export default function SearchPage() {
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
               <input
                 defaultValue={term}
+                aria-label="Search the store"
                 name="q"
                 placeholder="Search products, articles, and pages…"
                 ref={inputRef}
                 type="search"
                 className="field-input sm:flex-1"
               />
-              <button
-                type="submit"
-                className="inline-flex h-11 shrink-0 items-center justify-center rounded-[2px] bg-primary px-7 type-caption-strong text-white transition-colors hover:bg-primary/90"
-              >
+              <button type="submit" className="button-primary shrink-0">
                 Search
               </button>
             </div>
@@ -73,8 +77,8 @@ export default function SearchPage() {
         {error && <p className="type-caption mt-4 text-destructive">{error}</p>}
       </div>
       <div className="container-narrow pb-16 md:pb-24">
-        {!term || !result?.total ? (
-          <SearchResults.Empty />
+        {!term || empty ? (
+          <SearchResults.Empty term={term} />
         ) : (
           <SearchResults result={result} term={term}>
             {({articles, pages, products, term}) => (
@@ -98,8 +102,8 @@ export default function SearchPage() {
  */
 const SEARCH_PRODUCT_FRAGMENT = `#graphql
   fragment SearchProduct on Product {
+    ...Listing
     __typename
-    handle
     id
     publishedAt
     title
@@ -111,12 +115,7 @@ const SEARCH_PRODUCT_FRAGMENT = `#graphql
       caseInsensitiveMatch: true
     ) {
       id
-      image {
-        url
-        altText
-        width
-        height
-      }
+      b2bPrices: metafield(namespace: "custom", key: "b2b_prices") { value }
       price {
         amount
         currencyCode
@@ -220,6 +219,7 @@ export const SEARCH_QUERY = `#graphql
     }
   }
   ${SEARCH_PRODUCT_FRAGMENT}
+  ${LISTING_FRAGMENT}
   ${SEARCH_PAGE_FRAGMENT}
   ${SEARCH_ARTICLE_FRAGMENT}
   ${PAGE_INFO_FRAGMENT}
@@ -237,7 +237,7 @@ async function regularSearch({
 >): Promise<RegularSearchReturn> {
   const {storefront} = context;
   const url = new URL(request.url);
-  const variables = getPaginationVariables(request, {pageBy: 8});
+  const variables = getPaginationVariables(request, {pageBy: 24});
   const term = String(url.searchParams.get('q') || '');
 
   // Search articles, pages, and products for the `q` term
@@ -252,6 +252,11 @@ async function regularSearch({
   if (!items) {
     throw new Error('No search data returned from Shopify API');
   }
+
+  items.products = {
+    ...items.products,
+    nodes: items.products.nodes.filter(isListed),
+  };
 
   const total = Object.values(items).reduce(
     (acc: number, {nodes}: {nodes: Array<unknown>}) => acc + nodes.length,
@@ -278,12 +283,6 @@ const PREDICTIVE_SEARCH_ARTICLE_FRAGMENT = `#graphql
     blog {
       handle
     }
-    image {
-      url
-      altText
-      width
-      height
-    }
     trackingParameters
   }
 ` as const;
@@ -294,11 +293,8 @@ const PREDICTIVE_SEARCH_COLLECTION_FRAGMENT = `#graphql
     id
     title
     handle
-    image {
-      url
-      altText
-      width
-      height
+    products(first: 250) {
+      nodes { ...Listing }
     }
     trackingParameters
   }
@@ -316,10 +312,10 @@ const PREDICTIVE_SEARCH_PAGE_FRAGMENT = `#graphql
 
 const PREDICTIVE_SEARCH_PRODUCT_FRAGMENT = `#graphql
   fragment PredictiveProduct on Product {
+    ...Listing
     __typename
     id
     title
-    handle
     trackingParameters
     selectedOrFirstAvailableVariant(
       selectedOptions: []
@@ -327,12 +323,7 @@ const PREDICTIVE_SEARCH_PRODUCT_FRAGMENT = `#graphql
       caseInsensitiveMatch: true
     ) {
       id
-      image {
-        url
-        altText
-        width
-        height
-      }
+      b2bPrices: metafield(namespace: "custom", key: "b2b_prices") { value }
       price {
         amount
         currencyCode
@@ -384,6 +375,7 @@ const PREDICTIVE_SEARCH_QUERY = `#graphql
     }
   }
   ${PREDICTIVE_SEARCH_ARTICLE_FRAGMENT}
+  ${LISTING_FRAGMENT}
   ${PREDICTIVE_SEARCH_COLLECTION_FRAGMENT}
   ${PREDICTIVE_SEARCH_PAGE_FRAGMENT}
   ${PREDICTIVE_SEARCH_PRODUCT_FRAGMENT}
@@ -410,7 +402,7 @@ async function predictiveSearch({
 
   // Predictively search articles, collections, pages, products, and queries (suggestions)
   const {
-    predictiveSearch: items,
+    predictiveSearch: matches,
     errors,
   }: PredictiveSearchQuery & {errors?: Array<{message: string}>} =
     await storefront.query(PREDICTIVE_SEARCH_QUERY, {
@@ -428,9 +420,15 @@ async function predictiveSearch({
     );
   }
 
-  if (!items) {
+  if (!matches) {
     throw new Error('No predictive search data returned from Shopify API');
   }
+
+  const items = {
+    ...matches,
+    products: matches.products.filter(isListed),
+    collections: listedCategories(matches.collections),
+  };
 
   const total = Object.values(items).reduce(
     (acc: number, item: Array<unknown>) => acc + item.length,

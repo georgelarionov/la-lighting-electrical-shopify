@@ -1,4 +1,4 @@
-import {useRef, useState} from 'react';
+import {useId, useRef, useState} from 'react';
 import {ChevronsLeftRight} from 'lucide-react';
 import {cn} from '~/lib/utils';
 
@@ -8,13 +8,19 @@ export function Compare({
   after,
   afterLabel,
   alt,
+  loading,
+  hint = false,
 }: {
   before: string;
   after: string;
   afterLabel: string;
   alt: string;
+  loading?: 'lazy' | 'eager';
+  hint?: boolean;
 }) {
+  const instructions = useId();
   const [pos, setPos] = useState(50);
+  const [used, setUsed] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const move = (x: number) => {
     const r = ref.current?.getBoundingClientRect();
@@ -29,9 +35,13 @@ export function Compare({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(pos)}
-      className="absolute inset-0 cursor-ew-resize select-none outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      aria-valuetext={`${Math.round(pos)}% before, ${Math.round(100 - pos)}% ${afterLabel}`}
+      aria-describedby={instructions}
+      className="group absolute inset-0 cursor-ew-resize overflow-hidden select-none focus-visible:-outline-offset-4 focus-visible:outline-white"
       style={{touchAction: 'pan-y'}}
       onPointerDown={(e) => {
+        if (!e.isPrimary || e.button !== 0) return;
+        setUsed(true);
         e.currentTarget.setPointerCapture(e.pointerId);
         move(e.clientX);
       }}
@@ -39,32 +49,75 @@ export function Compare({
         if (e.currentTarget.hasPointerCapture(e.pointerId)) move(e.clientX);
       }}
       onKeyDown={(e) => {
-        if (e.key === 'ArrowLeft') setPos((p) => Math.max(0, p - 5));
-        if (e.key === 'ArrowRight') setPos((p) => Math.min(100, p + 5));
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowDown')
+          setPos((p) => Math.max(0, p - 5));
+        else if (e.key === 'ArrowRight' || e.key === 'ArrowUp')
+          setPos((p) => Math.min(100, p + 5));
+        else if (e.key === 'Home') setPos(0);
+        else if (e.key === 'End') setPos(100);
+        else return;
+        setUsed(true);
+        e.preventDefault();
       }}
     >
+      <span id={instructions} className="sr-only">
+        Drag horizontally or use the arrow keys. Home shows the preview and End
+        shows the original.
+      </span>
       <img
         key={after}
         src={after}
+        loading={loading}
         alt={alt}
         draggable={false}
-        className="absolute inset-0 h-full w-full object-cover"
-        style={{animation: 'fadeIn 500ms var(--ease-out)'}}
+        className={cn(
+          'absolute inset-0 size-full object-cover',
+          !hint && 'motion-safe:animate-[fadeIn_500ms_var(--ease-out)]',
+        )}
       />
-      <img
-        src={before}
-        alt=""
-        draggable={false}
-        className="absolute inset-0 h-full w-full object-cover"
-        style={{clipPath: `inset(0 ${100 - pos}% 0 0)`}}
-      />
+      {/* Equal and opposite translations move the seam while keeping both
+          pictures registered, including at fractional pointer positions. */}
       <div
-        className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white/90"
-        style={{left: `${pos}%`}}
+        className="absolute inset-0 overflow-hidden"
+        style={{transform: `translateX(${pos - 100}%)`}}
       >
-        <span className="absolute left-1/2 top-1/2 grid size-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-ink shadow-lg">
-          <ChevronsLeftRight className="size-4" />
-        </span>
+        <img
+          src={before}
+          loading={loading}
+          alt=""
+          draggable={false}
+          className="size-full object-cover"
+          style={{transform: `translateX(${100 - pos}%)`}}
+        />
+      </div>
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{transform: `translateX(${pos}%)`}}
+      >
+        <div className="h-full w-0.5 -translate-x-1/2 bg-white/90" />
+        <div className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2">
+          <span
+            className={cn(
+              'grid place-items-center rounded-full bg-white text-ink shadow-lg',
+              hint
+                ? 'size-11 motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out motion-safe:group-hover:scale-105 motion-safe:group-active:scale-95'
+                : 'size-10',
+            )}
+          >
+            <ChevronsLeftRight className="size-4" aria-hidden />
+          </span>
+          {hint && (
+            <span
+              aria-hidden
+              className={cn(
+                'type-fine absolute top-full text-white left-1/2 mt-2 -translate-x-1/2 rounded-sm bg-ink/85 px-3 py-1.5 whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-150',
+                used && 'opacity-0',
+              )}
+            >
+              Drag to compare
+            </span>
+          )}
+        </div>
       </div>
       <Chip className="right-3 top-3">{afterLabel}</Chip>
       {pos > 12 ? <Chip className="left-3 top-3">Before</Chip> : null}
@@ -83,7 +136,7 @@ export function Chip({
   return (
     <span
       className={cn(
-        'glass-dark pointer-events-none absolute rounded-[4px] px-2.5 py-1 text-[12px] font-medium text-white',
+        'glass-dark pointer-events-none absolute rounded-sm px-2.5 py-1 type-fine font-medium text-white',
         className,
       )}
     >

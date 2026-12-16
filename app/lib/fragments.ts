@@ -52,6 +52,7 @@ export const CART_QUERY_FRAGMENT = `#graphql
           title
           id
           vendor
+          volumeTiers: metafield(namespace: "custom", key: "volume_tiers") { value }
         }
         selectedOptions {
           name
@@ -112,6 +113,7 @@ export const CART_QUERY_FRAGMENT = `#graphql
           title
           id
           vendor
+          volumeTiers: metafield(namespace: "custom", key: "volume_tiers") { value }
         }
         selectedOptions {
           name
@@ -206,40 +208,39 @@ export const CART_MUTATE_FRAGMENT = `#graphql
   }
 ` as const;
 
-/**
- * Category navigation — the single source for the header mega-menu and the
- * footer "Shop" column.
- *
- * This replaces the skeleton's `menu(handle: "main-menu")` query: a Shopify
- * navigation menu only yields a title and a URL, while a mega-menu that lets
- * someone pick a fixture by sight needs the collection's own image. Collections
- * are already what the merchant curates, so there is no second system to keep
- * in sync. Display order and the plain-English blurbs live in
- * `~/lib/site.ts` (`NAV_CATEGORIES`); anything the merchant adds later still
- * shows up, just at the end of the list.
- */
+// Shopify's featuredImage is equivalent to images(first: 1). custom.specs
+// is a list of metaobject references. Fetch only enough to establish presence.
+export const LISTING_FRAGMENT = `#graphql
+  fragment Listing on Product {
+    handle
+    featuredImage {
+      url
+      altText
+      width
+      height
+    }
+    specs: metafield(namespace: "custom", key: "specs") {
+      references(first: 1) {
+        nodes {
+          ... on Metaobject { id }
+        }
+      }
+    }
+  }
+` as const;
+
+// Use the collection's order for the first complete product. Its first
+// published product may still be missing a photo or specifications.
 export const NAV_QUERY = `#graphql
+  ${LISTING_FRAGMENT}
   query Nav($country: CountryCode, $language: LanguageCode)
     @inContext(language: $language, country: $country) {
     collections(first: 25) {
       nodes {
-        id
         handle
         title
-        image {
-          url
-          altText
-          width
-          height
-        }
-        # Presence probe only — buildNav drops categories with nothing live in
-        # them. The Storefront API hides DRAFT/unpublished products but still
-        # returns the collection, so without this a category whose whole
-        # contents are still drafts would advertise an empty page.
-        products(first: 1) {
-          nodes {
-            id
-          }
+        products(first: 250) {
+          nodes { ...Listing }
         }
       }
     }

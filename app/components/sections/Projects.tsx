@@ -1,70 +1,50 @@
 import {Link} from 'react-router';
-import {ArrowRight} from 'lucide-react';
-import {ArrowLink} from '~/components/ArrowLink';
-import {Reveal} from '~/components/Reveal';
-import {ProjectPhoto} from '~/components/ProjectPhoto';
-import {PROJECTS} from '~/lib/projects';
+import mezzanine from '~/assets/resort-3.jpg?url';
+import terrace from '~/assets/resort-2.jpg?url';
 
-// Data-driven from the project portfolio (app/lib/projects.ts) so new work
-// shows here automatically. "Recent work" = the first three (newest first).
-const RECENT = PROJECTS.slice(0, 3);
+const project = '/projects/the-resort-playa-vista';
 
 export function Projects() {
   return (
-    <section id="projects" className="scroll-mt-24 bg-canvas">
-      <div className="container-page section-y">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-xl">
-            <h2 className="type-display text-ink text-balance">Recent work</h2>
-            <p className="type-body mt-2.5 text-ink-muted">
-              A few rooms we relit across Los Angeles, from private homes to
-              storefronts.
-            </p>
+    <section id="projects" className="container-page pb-section">
+      <div className="mb-5 flex items-center justify-between gap-5 md:mb-7">
+        <h2 className="type-display">Commercial projects</h2>
+        <Link to="/projects" className="link-line hidden sm:inline-flex">
+          All projects
+        </Link>
+      </div>
+      <div className="grid gap-5 md:grid-cols-3 md:gap-6">
+        <Link to={project} className="media-frame group md:col-span-2">
+          <img
+            src={mezzanine}
+            alt="Explore the lighting installation at The Resort in Playa Vista"
+            width={1600}
+            height={900}
+            loading="lazy"
+            className="aspect-video size-full max-h-[60svh] object-cover motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:group-hover:scale-[1.02]"
+          />
+        </Link>
+        <div className="flex flex-col justify-between gap-6">
+          <div className="media-frame hidden md:block">
+            <img
+              src={terrace}
+              alt="Lighting along the outdoor walkway at dusk"
+              width={1600}
+              height={900}
+              loading="lazy"
+              className="aspect-video max-h-[28svh] w-full object-cover"
+            />
           </div>
-          <ArrowLink to="/projects" className="type-body shrink-0">
-            View all projects
-          </ArrowLink>
-        </div>
-
-        <div className="mt-11 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {RECENT.map((project, i) => (
-            <Reveal as="article" key={project.handle} delay={(i % 3) * 70}>
-              <Link
-                to={`/projects/${project.handle}`}
-                prefetch="intent"
-                className="lift group flex h-full flex-col overflow-hidden rounded-lg border border-hairline bg-canvas"
-              >
-                <div className="img-zoom overflow-hidden">
-                  <ProjectPhoto
-                    image={project.image}
-                    alt={project.title}
-                    className="aspect-[5/3] w-full"
-                  />
-                </div>
-                <div className="flex flex-1 flex-col p-6">
-                  <div className="flex flex-wrap gap-2">
-                    {[project.location, project.category, project.year].map(
-                      (tag) => (
-                        <span
-                          key={tag}
-                          className="rounded-sm bg-parchment px-2.5 py-1 type-fine font-medium text-ink-muted"
-                        >
-                          {tag}
-                        </span>
-                      ),
-                    )}
-                  </div>
-                  <h3 className="mt-[18px] text-xl font-semibold leading-snug tracking-tight text-ink transition-colors group-hover:text-primary">
-                    {project.title}
-                  </h3>
-                  <span className="type-caption mt-[18px] inline-flex items-center gap-1.5 font-medium text-primary">
-                    View project
-                    <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
-                  </span>
-                </div>
-              </Link>
-            </Reveal>
-          ))}
+          <div>
+            <h3 className="type-tagline">The Resort, Playa Vista</h3>
+            <p className="type-body mt-2 max-w-[40ch] text-ink-muted">
+              We replaced the lighting in the fitness center and along the
+              walkways with a modular linear system.
+            </p>
+            <Link className="link-line mt-1" to={project}>
+              View project
+            </Link>
+          </div>
         </div>
       </div>
     </section>

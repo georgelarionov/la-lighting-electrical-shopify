@@ -4,11 +4,11 @@ import {
   useContext,
   useEffect,
   useId,
+  useRef,
   useState,
 } from 'react';
 import {useLocation} from 'react-router';
 import {X} from 'lucide-react';
-import {cn} from '~/lib/utils';
 
 type AsideType = 'search' | 'cart' | 'mobile' | 'quote' | 'closed';
 
@@ -42,10 +42,30 @@ type AsideContextValue = {
   close: () => void;
 };
 
-/**
- * A slide-over panel with a frosted backdrop. Same context API as the
- * skeleton (open/close/useAside); restyled with Tailwind + brand tokens.
- */
+/** Native modality handles Escape, focus containment and returning focus. */
+export function useShellDialog(type: AsideType) {
+  const {type: activeType, close} = useAside();
+  const expanded = type === activeType;
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (!expanded || !element) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    element.showModal();
+    element.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+    return () => {
+      element.close();
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [expanded]);
+
+  return {dialog, close, expanded};
+}
+
+/** A native dialog traps focus and restores it to the opener on close.
+ * Keep form content mounted so dismissing a panel preserves drafts. */
 export function Aside({
   children,
   heading,
@@ -55,67 +75,42 @@ export function Aside({
   type: AsideType;
   heading: React.ReactNode;
 }) {
-  const {type: activeType, close} = useAside();
-  const expanded = type === activeType;
+  const {dialog, close} = useShellDialog(type);
   const id = useId();
 
-  useEffect(() => {
-    const abortController = new AbortController();
-    if (expanded) {
-      document.addEventListener(
-        'keydown',
-        (event: KeyboardEvent) => {
-          if (event.key === 'Escape') close();
-        },
-        {signal: abortController.signal},
-      );
-      document.body.style.overflow = 'hidden';
-    }
-    return () => {
-      abortController.abort();
-      document.body.style.overflow = '';
-    };
-  }, [close, expanded]);
-
   return (
-    <div
-      aria-modal
-      role="dialog"
+    <dialog
+      ref={dialog}
+      onCancel={close}
       aria-labelledby={id}
-      aria-hidden={!expanded}
-      className={cn(
-        'fixed inset-0 z-[100] transition-opacity duration-300',
-        expanded ? 'opacity-100' : 'pointer-events-none opacity-0',
-      )}
+      className="shell-dialog fixed inset-0 h-full max-h-none w-full max-w-none overflow-hidden bg-ink/35 p-0 text-ink backdrop:bg-transparent"
     >
-      {/* Backdrop */}
-      <button
-        aria-label="Close"
-        onClick={close}
-        className="absolute inset-0 h-full w-full cursor-default bg-ink-black/40 backdrop-blur-sm"
-      />
-      {/* Panel */}
-      <aside
-        className={cn(
-          'absolute right-0 top-0 flex h-full w-full max-w-[440px] flex-col bg-canvas shadow-product transition-transform duration-300 ease-out',
-          expanded ? 'translate-x-0' : 'translate-x-full',
-        )}
-      >
-        <header className="flex items-center justify-between border-b border-hairline px-6 py-4">
-          <h3 id={id} className="type-body-strong text-ink">
+      <aside className="absolute right-0 top-0 z-10 flex h-full w-full max-w-[440px] flex-col bg-canvas">
+        <header className="flex items-center justify-between border-b border-hairline px-5 py-3 sm:px-6">
+          <h2 id={id} className="type-body-strong text-ink">
             {heading}
-          </h3>
+          </h2>
           <button
-            className="inline-flex size-9 items-center justify-center rounded-[2px] text-ink transition-colors hover:bg-parchment"
+            type="button"
+            className="press -mr-3 inline-flex size-11 items-center justify-center rounded-sm text-ink hover:bg-tile"
             onClick={close}
             aria-label="Close"
           >
             <X className="size-5" />
           </button>
         </header>
-        <div className="flex-1 overflow-y-auto p-6">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6">
+          {children}
+        </div>
       </aside>
-    </div>
+      <button
+        type="button"
+        aria-label="Dismiss panel"
+        tabIndex={-1}
+        onClick={close}
+        className="absolute inset-0 h-full w-full cursor-default"
+      />
+    </dialog>
   );
 }
 

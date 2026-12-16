@@ -1,7 +1,7 @@
-import {Link, NavLink, useFetcher} from 'react-router';
+import {useId, useState} from 'react';
+import {Link, useFetcher} from 'react-router';
 import type {NavQuery} from 'storefrontapi.generated';
-import {ArrowRight, ArrowUp, CheckCircle2, ShieldCheck} from 'lucide-react';
-import {Logo} from '~/components/Logo';
+import {ChevronDown} from 'lucide-react';
 import {buildNav} from '~/lib/nav';
 import {
   COMPANY_NAME,
@@ -13,139 +13,103 @@ import {
 } from '~/lib/site';
 import type {SubscribeResult} from '~/lib/home-forms';
 
-interface FooterProps {
-  nav: NavQuery;
-}
+const linkStyle =
+  'press inline-flex min-h-11 min-w-11 items-center text-left text-ink-muted underline-offset-4 hover:text-ink hover:underline';
 
-/**
- * Tesla-clean footer (redesign 2026): off-white surface, newsletter +
- * back-to-top, four link columns, and the legal row.
- *
- * The four columns answer the four things a visitor arrives at the footer
- * wanting: what do you sell, what do you do, who are you, how do I reach you.
- * Shop is generated from live Shopify collections rather than a hand-kept
- * list — the previous hardcoded one had drifted to five categories the store
- * does not carry, all pointing at the same page.
- */
-export function Footer({nav}: FooterProps) {
+export function Footer({
+  nav,
+  isLoggedIn,
+}: {
+  nav: NavQuery;
+  isLoggedIn: boolean;
+}) {
   const categories = buildNav(nav);
 
   return (
-    <footer id="contact" className="border-t border-hairline bg-parchment">
-      <div className="container-page py-16">
-        {/* Newsletter */}
-        <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
-          <div className="max-w-xl">
-            <h2 className="type-display-sm max-w-md text-ink text-balance">
-              Stay in the loop on new fixtures and finished projects.
-            </h2>
-            <NewsletterForm />
-          </div>
-          <BackToTop />
+    <footer
+      id="contact"
+      className="mt-auto border-t border-hairline bg-parchment text-ink"
+    >
+      <div className="container-page">
+        <div className="grid grid-cols-1 gap-x-6 pt-7 pb-9 sm:grid-cols-3 sm:gap-y-8 sm:py-12 lg:grid-cols-[1fr_1fr_0.8fr_1.6fr] lg:py-16">
+          <FooterColumn
+            heading="Lighting"
+            items={[
+              {label: 'Shop all lighting', to: '/collections'},
+              ...categories.map((cat) => ({label: cat.title, to: cat.url})),
+            ]}
+          />
+          <FooterColumn heading="For professionals" items={FOOTER_SERVICES} />
+          <FooterColumn
+            heading="Company"
+            items={[
+              ...FOOTER_COMPANY,
+              isLoggedIn
+                ? {label: 'My account', to: '/account'}
+                : {label: 'Sign in', to: '/account/login'},
+            ]}
+          />
+          <section className="mt-7 min-w-0 max-w-md sm:col-span-full sm:mt-0 lg:col-span-1">
+            <h2 className="type-body-strong">Lighting newsletter</h2>
+            <p className="mt-3 type-caption text-ink-muted">
+              See new fixtures and recent installations in your inbox.
+            </p>
+            <Subscription intent="newsletter" />
+            <details className="mt-2 type-caption">
+              <summary className="inline-flex min-h-11 cursor-pointer list-none items-center underline underline-offset-4 hover:text-ink-muted [&::-webkit-details-marker]:hidden">
+                Refer a project
+              </summary>
+              <p className="text-ink-muted">
+                Enter your email to request referral details.
+              </p>
+              <Subscription intent="referral" />
+            </details>
+          </section>
         </div>
-
-        <hr className="my-12 border-t border-hairline" />
-
-        {/* Columns */}
-        <div className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-4 md:gap-x-12">
-          <FooterColumn heading="Shop">
-            {categories.map((cat) => (
-              <FooterLink key={cat.handle} to={cat.url}>
-                {cat.title}
-              </FooterLink>
-            ))}
-            <FooterLink to="/collections" accent>
-              All products
-            </FooterLink>
-          </FooterColumn>
-
-          <FooterColumn heading="Services">
-            {FOOTER_SERVICES.map((l) => (
-              <FooterLink key={l.to} to={l.to}>
-                {l.label}
-              </FooterLink>
-            ))}
-          </FooterColumn>
-
-          <FooterColumn heading="Company">
-            {FOOTER_COMPANY.map((l) => (
-              <FooterLink key={l.to} to={l.to}>
-                {l.label}
-              </FooterLink>
-            ))}
-          </FooterColumn>
-
-          <div className="col-span-2 md:col-span-1">
-            <ColumnHeading>Get in touch</ColumnHeading>
-            <div className="mt-4 flex flex-col items-start gap-2.5 type-caption text-ink-muted">
-              <a
-                href={CONTACT.phoneHref}
-                className="type-body-strong text-ink transition-colors hover:text-primary"
-              >
-                {CONTACT.phoneDisplay}
-              </a>
-              <a
-                href={`mailto:${CONTACT.emailSales}`}
-                className="break-all transition-colors hover:text-ink"
-              >
-                {CONTACT.emailSales}
-              </a>
-              <a
-                href={CONTACT.mapHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="transition-colors hover:text-ink"
-              >
-                {CONTACT.addressLine1}
-                <br />
-                {CONTACT.addressLine2}
-              </a>
-              <span className="text-ink-subtle">{CONTACT.hoursDisplay} PT</span>
-            </div>
-            <LicensedBadge />
-          </div>
-        </div>
-
-        <hr className="mt-14 border-t border-hairline" />
-
-        {/* Wordmark + social */}
-        <div className="mt-8 flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-          <Logo className="h-9 sm:h-11" withLink={false} />
-          <nav
-            aria-label="Social media"
-            className="flex flex-wrap items-center gap-x-6 gap-y-2"
+        <address className="flex flex-wrap items-center justify-between gap-x-6 border-y border-hairline py-4 type-caption not-italic">
+          <a className={linkStyle} href={CONTACT.phoneHref}>
+            {CONTACT.phoneDisplay}
+          </a>
+          <a
+            className={`${linkStyle} max-w-full wrap-anywhere`}
+            href={`mailto:${CONTACT.emailSales}`}
           >
-            {SOCIAL.map((s) => (
+            {CONTACT.emailSales}
+          </a>
+          <a
+            className={linkStyle}
+            href={CONTACT.mapHref}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>
+              {CONTACT.addressLine1},{' '}
+              <span className="whitespace-nowrap">{CONTACT.addressLine2}</span>
+            </span>
+          </a>
+        </address>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-6 type-caption text-ink-muted">
+          <div className="flex flex-wrap items-center gap-x-5">
+            <span>
+              © {new Date().getFullYear()} {COMPANY_NAME}
+            </span>
+            {LEGAL_NAV.map(({label, to}) => (
+              <Link key={to} to={to} className={linkStyle}>
+                {label}
+              </Link>
+            ))}
+          </div>
+          <nav aria-label="Social media" className="flex flex-wrap gap-x-5">
+            {SOCIAL.map(({href, label}) => (
               <a
-                key={s.label}
-                href={s.href}
+                key={href}
+                href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="type-caption font-medium text-ink-muted transition-colors hover:text-ink"
+                className={linkStyle}
               >
-                {s.label}
+                {label}
               </a>
-            ))}
-          </nav>
-        </div>
-
-        <hr className="mt-8 border-t border-hairline" />
-
-        {/* Legal */}
-        <div className="mt-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="type-caption text-ink-subtle">
-            © {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.
-          </p>
-          <nav className="flex items-center gap-6" aria-label="Legal">
-            {LEGAL_NAV.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                prefetch="intent"
-                className="type-caption font-medium text-ink underline underline-offset-4 transition-colors hover:text-ink-muted"
-              >
-                {item.label}
-              </Link>
             ))}
           </nav>
         </div>
@@ -154,122 +118,111 @@ export function Footer({nav}: FooterProps) {
   );
 }
 
-function ColumnHeading({children}: {children: React.ReactNode}) {
-  return (
-    <h3 className="type-fine font-semibold uppercase tracking-[0.14em] text-ink-subtle">
-      {children}
-    </h3>
-  );
-}
-
 function FooterColumn({
   heading,
-  children,
+  items,
 }: {
   heading: string;
-  children: React.ReactNode;
+  items: ReadonlyArray<{label: string; to: string}>;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
   return (
-    <nav aria-label={heading} className="flex flex-col">
-      <ColumnHeading>{heading}</ColumnHeading>
-      {/* Spacing, not rules: the Shop column runs nine deep and a divider under
-          every row turned the list into a ladder that was harder to scan. */}
-      <div className="mt-3 flex flex-col items-start">{children}</div>
+    <nav aria-label={heading}>
+      <h2 className="type-body-strong">
+        <span className="hidden sm:inline">{heading}</span>
+        <button
+          type="button"
+          className="flex min-h-12 w-full items-center justify-between sm:hidden"
+          aria-expanded={expanded}
+          aria-controls={id}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {heading}
+          <ChevronDown
+            className={`size-4 motion-safe:transition-transform duration-150 ease-out ${expanded ? 'rotate-180' : ''}`}
+          />
+        </button>
+      </h2>
+      <ul
+        id={id}
+        className={`type-caption sm:mt-3 sm:block ${expanded ? 'pb-3 sm:pb-0 motion-safe:animate-enter' : 'hidden'}`}
+      >
+        {items.map(({label, to}) => (
+          <li key={to}>
+            <Link to={to} prefetch="intent" className={linkStyle}>
+              {label}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </nav>
   );
 }
 
-function FooterLink({
-  to,
-  accent,
-  children,
-}: {
-  to: string;
-  accent?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <NavLink
-      to={to}
-      prefetch="intent"
-      className={
-        accent
-          ? 'py-1.5 type-caption font-medium text-primary transition-colors hover:text-primary/80'
-          : 'py-1.5 type-caption font-medium text-ink-muted transition-colors hover:text-ink'
-      }
-    >
-      {children}
-    </NavLink>
-  );
-}
-
-function NewsletterForm() {
+/** Both forms use the existing action. The referral lead requests program details. */
+function Subscription({intent}: {intent: SubscribeResult['intent']}) {
   const fetcher = useFetcher<SubscribeResult>();
-  const data = fetcher.data;
-  const subscribed = data?.ok && data.intent === 'newsletter';
+  const referral = intent === 'referral';
   const submitting = fetcher.state !== 'idle';
+  const data = fetcher.data;
+  const [edited, setEdited] = useState(false);
+  const error = !submitting && !edited && data?.error;
 
-  if (subscribed) {
+  if (data?.ok) {
     return (
-      <div className="mt-6 flex items-center gap-3 type-body text-ink">
-        <CheckCircle2 className="size-6 text-primary" strokeWidth={1.75} />
-        You’re subscribed — thanks for joining.
-      </div>
+      <p role="status" className="mt-4 type-caption motion-safe:animate-enter">
+        {referral
+          ? 'Thanks. We received your request for referral details.'
+          : 'Thanks for subscribing.'}
+      </p>
     );
   }
 
   return (
-    <fetcher.Form method="post" action="/api/subscribe" className="mt-6">
-      <div className="flex h-12 max-w-md items-center rounded-sm border border-hairline bg-canvas pl-4 pr-1.5">
-        <label htmlFor="footer-email" className="sr-only">
-          Your email address
+    <fetcher.Form
+      method="post"
+      action="/api/subscribe"
+      className="mt-4"
+      onSubmit={() => setEdited(false)}
+      aria-busy={submitting}
+    >
+      <input type="hidden" name="intent" value={intent} />
+      <div className="flex items-stretch gap-2 max-[362px]:flex-col">
+        <label htmlFor={`footer-${intent}`} className="sr-only">
+          {referral ? 'Email for referral details' : 'Email for the newsletter'}
         </label>
         <input
-          id="footer-email"
+          id={`footer-${intent}`}
           name="email"
           type="email"
-          placeholder="Your email address"
-          className="h-full w-full bg-transparent type-caption text-ink outline-none placeholder:text-ink-subtle"
+          autoComplete="email"
+          placeholder="Email address"
+          required
+          readOnly={submitting}
+          onChange={() => setEdited(true)}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `footer-error-${intent}` : undefined}
+          className="min-h-11 min-w-0 flex-1 rounded-sm border border-input bg-canvas px-3 type-body placeholder:text-ink-subtle"
         />
-        <input type="hidden" name="intent" value="newsletter" />
         <button
           type="submit"
           disabled={submitting}
-          aria-label="Subscribe"
-          className="press inline-flex size-9 shrink-0 items-center justify-center rounded-sm bg-ink text-white transition-colors hover:bg-primary disabled:opacity-60"
+          aria-live="polite"
+          className="button-primary px-4 sm:px-4"
         >
-          <ArrowRight className="size-[18px]" />
+          {submitting ? 'Sending…' : referral ? 'Request details' : 'Subscribe'}
         </button>
       </div>
-      {data && !data.ok && data.error ? (
-        <p className="mt-2 type-caption text-destructive">{data.error}</p>
-      ) : null}
+      {error && (
+        <p
+          role="alert"
+          id={`footer-error-${intent}`}
+          className="mt-2 type-caption text-destructive"
+        >
+          {error}
+        </p>
+      )}
     </fetcher.Form>
-  );
-}
-
-function BackToTop() {
-  return (
-    <button
-      type="button"
-      onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})}
-      className="press inline-flex shrink-0 items-center gap-2 type-caption font-medium text-ink transition-colors hover:text-ink-muted"
-    >
-      Back to top
-      <ArrowUp className="size-4" />
-    </button>
-  );
-}
-
-/** Achromatic Licensed & Insured mark (Tesla redesign — no green). */
-function LicensedBadge() {
-  return (
-    <div className="mt-6 inline-flex select-none items-center gap-3 rounded-sm border border-ink/25 px-5 py-3 text-ink">
-      <ShieldCheck className="size-6" strokeWidth={1.75} />
-      <span className="type-caption font-semibold uppercase leading-tight tracking-wide">
-        Licensed
-        <br />& Insured
-      </span>
-    </div>
   );
 }

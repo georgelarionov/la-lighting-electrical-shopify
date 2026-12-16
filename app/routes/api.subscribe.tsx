@@ -17,7 +17,7 @@ export async function action({
 
   const {ok, error, email} = validateEmail(formData);
   if (ok) {
-    await createZohoLead(context.env, {
+    const delivered = await createZohoLead(context.env, {
       email,
       source:
         intent === 'referral' ? 'Website — referral' : 'Website — newsletter',
@@ -26,6 +26,13 @@ export async function action({
           ? 'Referral program signup'
           : 'Newsletter subscription',
     });
+    if (!delivered) {
+      return {
+        ok: false,
+        intent,
+        error: 'We couldn’t save your email. Please try again.',
+      };
+    }
   }
 
   return {ok, intent, error};

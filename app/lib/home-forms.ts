@@ -5,13 +5,25 @@
  * - Request a Quote posts to the homepage `_index` action.
  * - Newsletter (global footer) and the referral offer post to the
  *   `/api/subscribe` resource route, so they work from any page.
- *
- * NOTE: these currently validate and acknowledge only. Wire the validated
- * payloads to email / a CRM / Klaviyo where the TODOs indicate before launch.
  */
 
+export const QUOTE_SERVICES = ['Fixtures', 'Lighting plan', 'Installation'];
+
 export type QuoteErrors = Partial<
-  Record<'name' | 'email' | 'phone' | 'message' | 'address' | 'consent', string>
+  Record<
+    | 'name'
+    | 'email'
+    | 'phone'
+    | 'message'
+    | 'address'
+    | 'consent'
+    | 'scope'
+    | 'space'
+    | 'plans'
+    | 'runLength'
+    | 'smsConsent',
+    string
+  >
 >;
 
 export type HomeActionData = {
@@ -33,6 +45,14 @@ function str(value: FormDataEntryValue | null): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+function validPlanLink(value: string) {
+  try {
+    return /^https?:\/\//i.test(value) && Boolean(new URL(value).hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function validateQuote(formData: FormData): {
   ok: boolean;
   errors?: QuoteErrors;
@@ -41,7 +61,11 @@ export function validateQuote(formData: FormData): {
     email: string;
     phone: string;
     message: string;
-    /** Job-site address — asked for (and required) on install requests only. */
+    company: string;
+    scope: string[];
+    space: string;
+    plans: string;
+    /** City or ZIP on home, full job-site address on install requests. */
     address: string;
     // Optional lighting-plan preferences (design wishes, not Shopify variants).
     direction: string;
@@ -66,6 +90,16 @@ export function validateQuote(formData: FormData): {
   const message = str(formData.get('message'));
   const address = str(formData.get('address'));
   const consent = formData.get('consent');
+  // Only the homepage wizard asks these questions. Contact and product
+  // requests use this same validator with their own, shorter field sets.
+  const projectQuote = formData.get('projectQuote') === 'yes';
+  const services = projectQuote ? formData.getAll('scope') : [];
+  const scope = QUOTE_SERVICES.filter((service) => services.includes(service));
+  const company = projectQuote
+    ? str(formData.get('company')).slice(0, 100)
+    : '';
+  const space = projectQuote ? str(formData.get('space')).slice(0, 80) : '';
+  const plans = projectQuote ? str(formData.get('plans')).slice(0, 600) : '';
   const productTitle = str(formData.get('productTitle'));
   const product = productTitle
     ? {
@@ -79,8 +113,8 @@ export function validateQuote(formData: FormData): {
           formData.get('kind') === 'pricing'
             ? ('pricing' as const)
             : formData.get('kind') === 'service'
-            ? ('service' as const)
-            : ('install' as const),
+              ? ('service' as const)
+              : ('install' as const),
       }
     : undefined;
   const direction = str(formData.get('direction'));
@@ -100,7 +134,26 @@ export function validateQuote(formData: FormData): {
   } else if (!product && !message) {
     errors.message = 'Tell us a little about the project.';
   }
-  if (!consent) errors.consent = 'Please accept the Privacy Policy to continue.';
+  if (!consent)
+    errors.consent = 'Please accept the Privacy Policy to continue.';
+  if (projectQuote) {
+    if (!scope.length) errors.scope = 'Select at least one service.';
+    if (!space) errors.space = 'Choose a space type or select Other.';
+    if (!address) errors.address = 'Enter the project city or ZIP code.';
+    if (
+      runLength &&
+      (!/^(?:\d+\.?\d*|\.\d+)$/.test(runLength) || Number(runLength) < 0.1)
+    ) {
+      errors.runLength = 'Enter a length of at least 0.1 ft or leave it blank.';
+    }
+    if (plans && !validPlanLink(plans)) {
+      errors.plans =
+        'Enter a full link starting with https:// or leave it blank.';
+    }
+    if (formData.get('smsConsent') !== 'yes') {
+      errors.smsConsent = 'Please confirm SMS consent to continue.';
+    }
+  }
 
   const ok = Object.keys(errors).length === 0;
   return {
@@ -111,6 +164,10 @@ export function validateQuote(formData: FormData): {
       email,
       phone,
       message,
+      company,
+      scope,
+      space,
+      plans,
       address,
       direction,
       dimming,
@@ -142,8 +199,11 @@ export function describeQuoteLead(
     if (path) lines.push(`${kind === 'service' ? 'Page' : 'Product'}: ${path}`);
     if (values.product.details) lines.push(values.product.details);
   }
+  if (values.scope.length) lines.push(`Services: ${values.scope.join(', ')}`);
+  if (values.space) lines.push(`Space: ${values.space}`);
   if (values.address) lines.push(`Job site: ${values.address}`);
   if (values.message) lines.push(values.message);
+  if (values.plans) lines.push(`Plans: ${values.plans}`);
   if (opts.projectType) lines.push(`Project type: ${opts.projectType}`);
   const prefs = [
     values.direction && `Direction: ${values.direction}`,

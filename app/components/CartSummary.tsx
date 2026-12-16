@@ -1,8 +1,16 @@
 import type {CartApiQueryFragment} from 'storefrontapi.generated';
 import type {CartLayout} from '~/components/CartMain';
-import {CartForm, Money, type OptimisticCart} from '@shopify/hydrogen';
+import {
+  CartForm,
+  Money,
+  type CartQueryDataReturn,
+  type OptimisticCart,
+} from '@shopify/hydrogen';
 import {useEffect, useId, useRef, useState} from 'react';
 import {Link, type FetcherWithComponents} from 'react-router';
+import {ALS_HANDLE, CONNECTORS} from '~/lib/als';
+import {parseTiers, tierFor, bulkUnit} from '~/lib/bulk';
+import {CONTACT} from '~/lib/site';
 import {b2bLabel, useB2B} from '~/lib/b2b';
 
 type CartSummaryProps = {
@@ -10,14 +18,47 @@ type CartSummaryProps = {
   layout: CartLayout;
 };
 
+// Never replace Shopify's amount with the configurator estimate. Check the
+// actual per-line totals once the add/update has settled, including connectors.
+function missingAlsRate(cart: CartSummaryProps['cart']) {
+  if (!cart || cart.isOptimistic) return false;
+  const lines = cart.lines.nodes;
+  const sections = lines.filter(
+    (l) => l.merchandise.product.handle === ALS_HANDLE,
+  );
+  const product = sections[0]?.merchandise.product;
+  if (!product || !('volumeTiers' in product)) return false;
+  const tiers = parseTiers(product.volumeTiers?.value);
+  const tier = tierFor(
+    sections.reduce((n, l) => n + l.quantity, 0),
+    tiers,
+  );
+  if (!tier) return false;
+  return lines.some(({merchandise, quantity, cost}) => {
+    const {handle} = merchandise.product;
+    if (
+      handle !== ALS_HANDLE &&
+      !Object.values(CONNECTORS).some((c) => c.handle === handle)
+    )
+      return false;
+    const expected = bulkUnit(Number(merchandise.price.amount), tier.pct);
+    return (
+      Math.round(Number(cost.totalAmount.amount) * 100) >
+      Math.round(expected * 100) * quantity
+    );
+  });
+}
+
 export function CartSummary({cart, layout}: CartSummaryProps) {
   const summaryId = useId();
   const b2b = b2bLabel(useB2B());
+  const missingRate = missingAlsRate(cart);
 
   return (
     <div
+      data-cart-summary={layout}
       aria-labelledby={summaryId}
-      className="mt-8 rounded-[2px] border border-hairline bg-parchment p-6 lg:mt-0"
+      className="mt-8 rounded-lg border border-hairline bg-parchment p-4 sm:p-6 lg:mt-0"
     >
       <h2 id={summaryId} className="type-body-strong text-ink">
         Order summary
@@ -27,7 +68,7 @@ export function CartSummary({cart, layout}: CartSummaryProps) {
         className="mt-5 flex items-center justify-between border-b border-hairline pb-5 type-body text-ink"
       >
         <dt className="text-ink-muted">Subtotal</dt>
-        <dd className="font-semibold">
+        <dd className="font-semibold tabular-nums">
           {cart?.cost?.subtotalAmount?.amount ? (
             <Money data={cart?.cost?.subtotalAmount} />
           ) : (
@@ -35,10 +76,20 @@ export function CartSummary({cart, layout}: CartSummaryProps) {
           )}
         </dd>
       </dl>
-      {b2b && (
-        <p className="mt-3 type-caption text-ink-muted">
-          B2B pricing ({b2b}) is already in the line prices above.
+      {missingRate ? (
+        <p role="status" className="mt-3 type-caption text-ink">
+          This subtotal doesn’t include the full ALS volume discount. Call{' '}
+          <a className="underline underline-offset-4" href={CONTACT.phoneHref}>
+            {CONTACT.phoneDisplay}
+          </a>{' '}
+          to confirm pricing before checkout.
         </p>
+      ) : (
+        b2b && (
+          <p className="mt-3 type-caption text-ink-muted">
+            B2B pricing ({b2b}) is already in the line prices above.
+          </p>
+        )
       )}
       {layout === 'page' ? (
         <CheckoutDetails cart={cart} />
@@ -49,7 +100,7 @@ export function CartSummary({cart, layout}: CartSummaryProps) {
         <Link
           to="/cart"
           prefetch="intent"
-          className="mt-5 inline-flex h-12 w-full items-center justify-center rounded-[2px] bg-primary px-6 type-body-strong text-white transition-colors hover:bg-primary/90"
+          className="button-primary mt-5 w-full"
         >
           View cart
         </Link>
@@ -57,7 +108,6 @@ export function CartSummary({cart, layout}: CartSummaryProps) {
     </div>
   );
 }
-
 
 /**
  * Who is buying, collected before the handoff to Shopify checkout.
@@ -93,7 +143,7 @@ function CheckoutDetails({
       action={CartForm.ACTIONS.BuyerIdentityUpdate}
       inputs={{buyerIdentity: {email: email || null, phone: phone || null}}}
     >
-      {(fetcher: FetcherWithComponents<unknown>) => (
+      {(fetcher: FetcherWithComponents<CartQueryDataReturn>) => (
         <div className="flex flex-col gap-4 pt-5">
           <p className="type-caption-strong text-ink">Your details</p>
           {/* Read by the /cart action alongside the buyer identity, so both
@@ -122,10 +172,7 @@ function CheckoutDetails({
             onChange={setPhone}
             autoComplete="tel"
           />
-          <CheckoutHandoff
-            fetcher={fetcher}
-            checkoutUrl={cart?.checkoutUrl}
-          />
+          <CheckoutHandoff fetcher={fetcher} checkoutUrl={cart?.checkoutUrl} />
         </div>
       )}
     </CartForm>
@@ -158,7 +205,7 @@ function DetailField({
         value={value}
         autoComplete={autoComplete}
         onChange={(e) => onChange(e.target.value)}
-        className="h-11 w-full rounded-[2px] border border-hairline bg-canvas px-3.5 type-body text-ink outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+        className="h-11 w-full rounded-sm border border-input bg-canvas px-3.5 type-body text-ink"
       />
     </div>
   );
@@ -173,39 +220,44 @@ function CheckoutHandoff({
   fetcher,
   checkoutUrl,
 }: {
-  fetcher: FetcherWithComponents<unknown>;
+  fetcher: FetcherWithComponents<CartQueryDataReturn>;
   checkoutUrl?: string;
 }) {
-  const [leaving, setLeaving] = useState(false);
   const submitted = useRef(false);
+  const pending = fetcher.state !== 'idle';
+  const result = fetcher.data;
+  const error =
+    result?.userErrors?.[0]?.message ||
+    (result && (!result.cart || result.errors?.length)
+      ? 'We couldn’t save your details. Please try again.'
+      : '');
 
   useEffect(() => {
-    if (!leaving) return;
-    // The click and the submission are not the same tick: on the render right
-    // after the click the fetcher is still idle, and leaving then would cancel
-    // the very POST we are waiting for. Only go once it has actually run.
-    if (fetcher.state !== 'idle') {
+    if (pending) {
       submitted.current = true;
-      return;
+    } else if (submitted.current) {
+      submitted.current = false;
+      if (checkoutUrl && result && !error) {
+        window.location.href = result.cart.checkoutUrl || checkoutUrl;
+      }
     }
-    if (submitted.current && checkoutUrl) {
-      window.location.href = checkoutUrl;
-    }
-  }, [leaving, fetcher.state, checkoutUrl]);
-
-  if (!checkoutUrl) return null;
+  }, [pending, result, error, checkoutUrl]);
 
   return (
-    <button
-      type="submit"
-      onClick={() => setLeaving(true)}
-      // Disabled by the fetcher only. Disabling on `leaving` flipped the button
-      // to disabled in the same commit as the click, and the browser dropped
-      // the submission it was supposed to trigger.
-      disabled={fetcher.state !== 'idle'}
-      className="mt-1 inline-flex h-12 w-full items-center justify-center rounded-[2px] bg-primary px-6 type-body-strong text-white transition-colors hover:bg-primary/90 disabled:opacity-70"
-    >
-      {leaving ? 'Taking you to checkout…' : 'Continue to checkout'}
-    </button>
+    <>
+      <button
+        type="submit"
+        disabled={pending || !checkoutUrl}
+        aria-busy={pending}
+        className="button-primary mt-1 w-full"
+      >
+        {pending ? 'Taking you to checkout…' : 'Continue to checkout'}
+      </button>
+      {!pending && (error || !checkoutUrl) && (
+        <p role="alert" className="type-caption text-destructive">
+          {error || 'Checkout is unavailable. Refresh the cart to try again.'}
+        </p>
+      )}
+    </>
   );
 }

@@ -8,8 +8,7 @@ export type MegaItem = {
   title: string;
   blurb: string;
   url: string;
-  /** Rendered inside a 16/10 frame. Callers supply their own image element,
-   *  because catalog thumbnails come from Shopify and service ones are local. */
+  /** Category photo or service icon in a 16/10 frame. */
   thumb?: React.ReactNode;
 };
 
@@ -63,21 +62,29 @@ export function MegaMenuItem({
           to={href}
           prefetch="intent"
           className={cn(
-            'group inline-flex items-center gap-1 type-caption font-medium text-ink',
-            'transition-colors hover:text-primary data-[state=open]:text-primary',
-            'rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+            'group inline-flex min-h-11 items-center gap-1 type-caption font-medium text-ink',
+            'underline-offset-4 hover:underline data-[state=open]:underline',
+            'rounded-sm',
           )}
         >
           {label}
           <ChevronDown
-            className="size-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180"
+            className="size-3.5 motion-safe:transition-transform duration-200 ease-out group-data-[state=open]:rotate-180"
             strokeWidth={2}
           />
         </Link>
       </NavigationMenu.Trigger>
 
       <NavigationMenu.Content>
-        <div className={cn('container-page grid gap-x-12 gap-y-10 pb-8 pt-10', wideRest ? 'lg:grid-cols-[1fr_34rem]' : 'lg:grid-cols-[1fr_17rem]')}>
+        <div
+          className={cn(
+            'container-page grid gap-x-12 gap-y-8 py-8',
+            rest.length > 0 &&
+              (wideRest
+                ? 'lg:grid-cols-[1fr_31rem] xl:grid-cols-[1fr_34rem]'
+                : 'lg:grid-cols-[1fr_17rem]'),
+          )}
+        >
           <div>
             <PanelHeading>{featuredHeading}</PanelHeading>
             <ul className="mt-5 grid list-none grid-cols-3 gap-6">
@@ -88,12 +95,12 @@ export function MegaMenuItem({
                         absolutely — letting the image size its own box made it
                         collapse to its intrinsic pixels. */}
                     <div
-                      className="img-zoom relative overflow-hidden rounded-md bg-parchment"
+                      className="media-frame relative bg-tile"
                       style={{aspectRatio: '16 / 10'}}
                     >
                       {item.thumb ?? <ThumbFallback title={item.title} />}
                     </div>
-                    <p className="mt-3 type-body-strong text-ink transition-colors group-hover:text-primary">
+                    <p className="mt-3 type-body-strong text-ink underline-offset-4 group-hover:underline">
                       {item.title}
                     </p>
                     <p className="mt-1 type-caption text-ink-subtle">
@@ -105,40 +112,50 @@ export function MegaMenuItem({
             </ul>
           </div>
 
-          <div className="lg:border-l lg:border-hairline lg:pl-12">
-            <PanelHeading>{restHeading}</PanelHeading>
-            {/* No rules between rows: the divider sat directly under the item
+          {rest.length > 0 && (
+            <div className="lg:border-l lg:border-hairline lg:pl-12">
+              <PanelHeading>{restHeading}</PanelHeading>
+              {/* No rules between rows: the divider sat directly under the item
                 you were pointing at, so hovering read as the link sprouting an
                 underline. Spacing separates them just as well. */}
-            <ul className={cn('mt-4 grid list-none grid-cols-2 gap-x-8 gap-y-1', !wideRest && 'lg:grid-cols-1')}>
-              {rest.map((item) => (
-                <li key={item.key}>
-                  <PanelLink to={item.url} className="group block py-2">
-                    <span className="type-caption font-medium text-ink transition-colors group-hover:text-primary">
-                      {item.title}
-                    </span>
-                    {item.blurb ? (
-                      <span className="mt-0.5 block type-fine text-ink-subtle">
-                        {item.blurb}
+              <ul
+                className={cn(
+                  'mt-4 grid list-none grid-cols-2 gap-x-8 gap-y-1',
+                  !wideRest && 'lg:grid-cols-1',
+                )}
+              >
+                {rest.map((item) => (
+                  <li key={item.key}>
+                    <PanelLink
+                      to={item.url}
+                      className="group flex min-h-11 flex-col justify-center py-1.5"
+                    >
+                      <span className="type-caption font-medium text-ink underline-offset-4 group-hover:underline">
+                        {item.title}
                       </span>
-                    ) : null}
-                  </PanelLink>
-                </li>
-              ))}
-            </ul>
-          </div>
+                      {item.blurb ? (
+                        <span className="mt-0.5 block type-fine text-ink-subtle">
+                          {item.blurb}
+                        </span>
+                      ) : null}
+                    </PanelLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
 
         {/* Full-width closing row. Stacked under the right column instead, it
             made that column outrun the left and left a band of dead space
             across the bottom of the panel. */}
-        <div className="container-page flex flex-wrap items-center justify-between gap-x-10 gap-y-4 border-t border-hairline py-5">
+        <div className="container-page flex flex-wrap items-center justify-between gap-x-10 gap-y-4 border-t border-hairline py-3">
           <PanelLink
             to={footerHref}
-            className="group inline-flex items-center gap-1.5 type-caption font-medium text-primary"
+            className="group inline-flex min-h-11 items-center gap-1.5 type-caption font-medium text-primary"
           >
             {footerLabel}
-            <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+            <ArrowRight className="size-4 motion-safe:transition-transform duration-200 ease-out motion-safe:group-hover:translate-x-0.5" />
           </PanelLink>
           {aside}
         </div>
@@ -173,15 +190,15 @@ export function MobileMegaSection({
 }) {
   return (
     <details className="group border-b border-white/12">
-      <summary className="flex cursor-pointer list-none items-center justify-between py-3.5 text-[1.75rem] font-semibold leading-[1.1] tracking-[-0.01em] text-white [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between py-3.5 type-display-sm text-white [&::-webkit-details-marker]:hidden">
         {label}
         <ChevronDown
-          className="size-6 shrink-0 text-white/60 transition-transform duration-200 group-open:rotate-180"
+          className="size-6 shrink-0 text-white/60 motion-safe:transition-transform duration-200 ease-out group-open:rotate-180"
           strokeWidth={1.75}
         />
       </summary>
 
-      <ul className="list-none pb-4">
+      <ul className="list-none pb-4 motion-safe:animate-enter">
         {featured.map((item) => (
           <li key={item.key}>
             <Link
@@ -191,7 +208,7 @@ export function MobileMegaSection({
               className="flex items-center gap-3.5 border-t border-white/8 py-3"
             >
               <span
-                className="relative w-20 shrink-0 overflow-hidden rounded-sm bg-white/10"
+                className="relative w-20 shrink-0 overflow-hidden rounded-sm bg-tile"
                 style={{aspectRatio: '16 / 10'}}
               >
                 {item.thumb}
@@ -228,9 +245,9 @@ export function MobileMegaSection({
             to={href}
             prefetch="intent"
             onClick={onNavigate}
-            className="block border-t border-white/8 py-3 type-body font-medium text-sky"
+            className="flex items-center gap-2 border-t border-white/8 py-3 type-body font-medium text-white"
           >
-            {footerLabel} →
+            {footerLabel} <ArrowRight aria-hidden className="size-4" />
           </Link>
         </li>
       </ul>
@@ -253,17 +270,13 @@ function ThumbFallback({title}: {title: string}) {
       className="absolute inset-0 flex items-center justify-center bg-parchment"
       aria-hidden
     >
-      <span className="type-display-sm text-ink-subtle/50">{initials}</span>
+      <span className="type-display-sm text-ink-subtle">{initials}</span>
     </div>
   );
 }
 
 function PanelHeading({children}: {children: React.ReactNode}) {
-  return (
-    <h2 className="type-fine font-semibold uppercase tracking-[0.14em] text-ink-subtle">
-      {children}
-    </h2>
-  );
+  return <h2 className="type-caption-strong text-ink-subtle">{children}</h2>;
 }
 
 /**
@@ -282,14 +295,7 @@ export function PanelLink({
 }) {
   return (
     <NavigationMenu.Link asChild>
-      <Link
-        to={to}
-        prefetch="intent"
-        className={cn(
-          'rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-          className,
-        )}
-      >
+      <Link to={to} prefetch="intent" className={cn('rounded-sm', className)}>
         {children}
       </Link>
     </NavigationMenu.Link>

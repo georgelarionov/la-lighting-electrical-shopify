@@ -1,14 +1,18 @@
 import {Link, useLoaderData, data, type HeadersFunction} from 'react-router';
 import type {Route} from './+types/cart';
 import type {CartQueryDataReturn} from '@shopify/hydrogen';
-import {CartForm, Image, Money} from '@shopify/hydrogen';
+import {CartForm} from '@shopify/hydrogen';
 import type {CartUpsellItemFragment} from 'storefrontapi.generated';
 import {AddToCartButton} from '~/components/AddToCartButton';
 import {CartMain} from '~/components/CartMain';
+import {CatalogImage} from '~/components/catalog/CatalogImage';
 import {PageHeader} from '~/components/PageHeader';
 import {COMPANY_NAME} from '~/lib/site';
 import {seo} from '~/lib/seo';
 import {attachCustomerToCart} from '~/lib/b2b.server';
+import {B2BMoney} from '~/lib/b2b';
+import {isListed} from '~/lib/catalog';
+import {LISTING_FRAGMENT} from '~/lib/fragments';
 
 export const meta: Route.MetaFunction = ({location}) => {
   return seo({
@@ -98,7 +102,7 @@ export async function action({request, context}: Route.ActionArgs) {
 
   const cartId = result?.cart?.id;
   const headers = cartId ? cart.setCartId(result.cart.id) : new Headers();
-  const {cart: cartResult, errors, warnings} = result;
+  const {cart: cartResult, errors, userErrors, warnings} = result;
 
   const redirectTo = formData.get('redirectTo') ?? null;
   if (typeof redirectTo === 'string') {
@@ -110,6 +114,7 @@ export async function action({request, context}: Route.ActionArgs) {
     {
       cart: cartResult,
       errors,
+      userErrors,
       warnings,
       analytics: {
         cartId,
@@ -123,13 +128,8 @@ export async function loader({context}: Route.LoaderArgs) {
   const {cart, storefront} = context;
   const cartData = await cart.get();
 
-  // "Buy more" source, in priority order:
-  //  1. the rest of the collection the first cart item belongs to — for a
-  //     system-based catalog like this one, the things you actually still need
-  //     (a connector, a suspension kit) live right next to what you just added;
-  //  2. the merchant-curated frontpage collection, when the cart is empty or
-  //     that product sits in no collection.
-  // One query, one round trip; the block is never empty and never random.
+  // Fall back to the merchant's frontpage collection when the first line
+  // has no other listed products in its collection.
   const seedHandle =
     cartData?.lines?.nodes?.[0]?.merchandise &&
     'product' in cartData.lines.nodes[0].merchandise
@@ -153,18 +153,36 @@ export async function loader({context}: Route.LoaderArgs) {
       .filter(Boolean),
   );
 
+  function recommendations(products: CartUpsellItemFragment[] = []) {
+    return products
+      .filter(isListed)
+      .flatMap(
+        ({
+          id,
+          handle,
+          title,
+          featuredImage,
+          selectedOrFirstAvailableVariant: variant,
+        }) =>
+          variant && !inCart.has(handle)
+            ? [{id, handle, title, featuredImage, variant}]
+            : [],
+      )
+      .slice(0, 4);
+  }
+
   const related = upsell?.product?.collections?.nodes?.[0];
-  const pool = related?.products?.nodes ?? upsell?.fallback?.products?.nodes ?? [];
-  const recommendations = pool
-    .filter((p) => !inCart.has(p.handle) && p.selectedOrFirstAvailableVariant)
-    .slice(0, 4);
+  const matches = recommendations(related?.products.nodes);
 
   return {
     cart: cartData,
-    recommendations,
-    recommendationsHeading: related?.title
-      ? `Goes with your ${related.title.toLowerCase()}`
-      : 'Popular right now',
+    recommendations: matches.length
+      ? matches
+      : recommendations(upsell?.fallback?.products.nodes),
+    recommendationsHeading:
+      matches.length && related && related.handle !== 'frontpage'
+        ? `More from ${related.title}`
+        : 'More lighting',
   };
 }
 
@@ -209,7 +227,7 @@ function CartRecommendations({
   products,
 }: {
   heading: string;
-  products: CartUpsellItemFragment[];
+  products: Awaited<ReturnType<typeof loader>>['recommendations'];
 }) {
   if (products.length === 0) return null;
   return (
@@ -222,46 +240,46 @@ function CartRecommendations({
               <Link
                 to={`/products/${p.handle}`}
                 prefetch="intent"
-                className="lift group block"
+                className="group mb-auto block"
               >
-                <div
-                  className="img-zoom relative overflow-hidden rounded-lg bg-canvas"
-                  style={{aspectRatio: '1 / 1'}}
-                >
-                  {p.featuredImage ? (
-                    <Image
-                      data={p.featuredImage}
-                      sizes="(min-width: 1024px) 18rem, 45vw"
-                      className="absolute inset-0 h-full w-full object-cover"
-                    />
-                  ) : null}
+                <div className="aspect-square overflow-hidden rounded-lg bg-tile">
+                  <CatalogImage
+                    handle={p.handle}
+                    image={p.featuredImage}
+                    alt={p.title}
+                    sizes="(min-width: 1024px) 22vw, 45vw"
+                  />
                 </div>
-                <h3 className="mt-3 type-caption font-medium text-ink transition-colors group-hover:text-primary">
+                <h3 className="mt-3 type-caption-strong text-ink underline-offset-4 group-hover:underline">
                   {p.title}
                 </h3>
+                {p.variant.title !== 'Default Title' && (
+                  <p className="mt-1 type-caption text-ink-subtle">
+                    {p.variant.title}
+                  </p>
+                )}
               </Link>
-              {/* Hydrogen's <Money> renders a div unless told otherwise, which
-                  is invalid inside a <p>. */}
-              <p className="mt-1 type-caption text-ink-subtle">
-                <Money as="span" data={p.priceRange.minVariantPrice} />
-              </p>
+              <div className="mt-2 flex flex-wrap gap-2 type-caption-strong text-ink">
+                <B2BMoney
+                  data={p.variant.price}
+                  prices={p.variant.b2bPrices?.value}
+                />
+              </div>
               <div className="mt-3">
                 <AddToCartButton
                   lines={[
                     {
-                      merchandiseId: p.selectedOrFirstAvailableVariant!.id,
+                      merchandiseId: p.variant.id,
                       quantity: 1,
                       // useOptimisticCart needs the variant itself to render
                       // the pending line; without it Hydrogen logs on every add.
-                      selectedVariant: p.selectedOrFirstAvailableVariant,
+                      selectedVariant: p.variant,
                     },
                   ]}
-                  disabled={!p.selectedOrFirstAvailableVariant?.availableForSale}
-                  className="h-10 w-full border border-hairline bg-canvas px-4 type-caption font-medium text-ink hover:bg-parchment sm:w-full"
+                  disabled={!p.variant.availableForSale}
+                  className="h-11 w-full rounded-sm px-4 type-caption-strong sm:w-full"
                 >
-                  {p.selectedOrFirstAvailableVariant?.availableForSale
-                    ? 'Add to cart'
-                    : 'Sold out'}
+                  {p.variant.availableForSale ? 'Add to cart' : 'Sold out'}
                 </AddToCartButton>
               </div>
             </li>
@@ -274,26 +292,15 @@ function CartRecommendations({
 
 const CART_UPSELL_ITEM_FRAGMENT = `#graphql
   fragment CartUpsellItem on Product {
+    ...Listing
     id
-    handle
     title
-    featuredImage {
-      url
-      altText
-      width
-      height
-    }
-    priceRange {
-      minVariantPrice {
-        amount
-        currencyCode
-      }
-    }
     # Everything CartLineItem reads off a line. useOptimisticCart renders the
     # pending line straight from this variant, so a partial selection here does
     # not degrade gracefully — it throws mid-render on the first add.
     selectedOrFirstAvailableVariant {
       id
+      b2bPrices: metafield(namespace: "custom", key: "b2b_prices") { value }
       availableForSale
       title
       image {
@@ -319,6 +326,7 @@ const CART_UPSELL_ITEM_FRAGMENT = `#graphql
 ` as const;
 
 const CART_UPSELL_QUERY = `#graphql
+  ${LISTING_FRAGMENT}
   ${CART_UPSELL_ITEM_FRAGMENT}
   query CartUpsell($handle: String!, $country: CountryCode, $language: LanguageCode)
     @inContext(country: $country, language: $language) {

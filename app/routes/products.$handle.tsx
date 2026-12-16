@@ -2,7 +2,9 @@ import React, {useState, useRef, useEffect} from 'react';
 import {useLoaderData, Link, useNavigate} from 'react-router';
 import type {Route} from './+types/products.$handle';
 import {seo} from '~/lib/seo';
-import {b2bPrice, useB2B} from '~/lib/b2b';
+import {LISTING_FRAGMENT} from '~/lib/fragments';
+import {isListed} from '~/lib/catalog';
+import {B2BMoney, b2bPrice, useB2B} from '~/lib/b2b';
 import {
   getSelectedProductOptions,
   getProductOptions,
@@ -19,9 +21,22 @@ import type {
 import type {ProductFragment} from 'storefrontapi.generated';
 import {AddToCartButton} from '~/components/AddToCartButton';
 import {useAside} from '~/components/Aside';
-import {Reveal} from '~/components/Reveal';
-import {QuoteButton} from '~/components/QuoteButton';
-import {PlaceholderImage} from '~/components/sections/PlaceholderImage';
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronRight,
+  Download,
+  ImageOff,
+  Maximize2,
+  X,
+} from 'lucide-react';
+import {cardImage} from '~/lib/catalog-media';
+import {CatalogImage} from '~/components/catalog/CatalogImage';
+import {useSectionEnter} from '~/lib/useSectionEnter';
+import {useAlsCartSections} from '~/lib/useAlsCartSections';
+import {parseTiers, tierFor, bulkUnit} from '~/lib/bulk';
+import rectangle from '~/assets/home/als-band-sq.jpg?url';
+import tee from '~/assets/home/als-t-slide.jpg?url';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
 import {cn} from '~/lib/utils';
 import {COMPANY_NAME, CONTACT} from '~/lib/site';
@@ -30,38 +45,22 @@ import {
   ALS_HANDLE,
   DEFAULT_CCT,
   DEFAULT_FINISH,
-  FAQS as ALS_FAQS,
-  FIRST_FRAME,
-  FRAME_CAPTION,
-  GALLERY_ORDER,
   OUTPUT,
-  RENDERING,
-  SPEC_EXTRA,
+  SIZES,
   SPEC_OVERRIDES,
   VARIANT_FRAME,
   frameIndex,
-  nextTier,
-  tierFor,
   type Size,
 } from '~/lib/als';
 import {
-  AlsHelp,
-  AlsProof,
-  AlsShipping,
-  BuildAShape,
-  Mock,
-  PendantGlyph,
-  Tag,
-  sizePrices,
+  AlsConnectors,
+  AlsPreview,
+  Stepper,
+  sectionVariant,
+  type PartVariant,
 } from '~/components/als/AlsBlocks';
 import {FtcProduct} from '~/components/ftc/FtcProduct';
 import {FTC_COPY, FTC_HANDLE} from '~/lib/ftc';
-// hero + serviceImg back the two globally-shared marketing blocks (final CTA
-// background, lighting-design section). Per-product imagery now comes from
-// Shopify media/metafields, so the other mockup imports are gone.
-import hero from '~/assets/mp/linear-hero.jpg?url';
-import serviceImg from '~/assets/mp/catalog-service.jpg?url';
-
 export const meta: Route.MetaFunction = ({data, location}) => {
   // ponytail: canonical is now handled inside seo() via url — dropped the raw
   // {rel:'canonical'} descriptor (which was also malformed: rel/href without tagName).
@@ -86,19 +85,22 @@ export async function loader(args: Route.LoaderArgs) {
   const {handle} = params;
   if (!handle) throw new Error('Expected product handle to be defined');
 
-  // ALS sells by the section: a shopper who lands without a length sees
-  // "From $149" and must pick one (release R1). Finish/CCT always resolve to
-  // a full combination so a partial ?Size= never falls back to the first
-  // variant.
+  // ALS starts at the lowest available section price for the current
+  // finish and temperature until the customer explicitly picks a length.
   const isAls = handle === ALS_HANDLE;
   const url = new URL(request.url);
-  const lengthChosen = url.searchParams.has('Size');
+  const lengthChosen = SIZES.some(
+    (size) => size === url.searchParams.get('Size'),
+  );
   const get = (n: string, d: string) => url.searchParams.get(n) ?? d;
   const selectedOptions = isAls
     ? [
         {name: 'Size', value: get('Size', '2 ft')},
         {name: 'Body Color', value: get('Body Color', DEFAULT_FINISH)},
-        {name: 'Color Temperature', value: get('Color Temperature', DEFAULT_CCT)},
+        {
+          name: 'Color Temperature',
+          value: get('Color Temperature', DEFAULT_CCT),
+        },
       ]
     : getSelectedProductOptions(request);
 
@@ -108,8 +110,6 @@ export async function loader(args: Route.LoaderArgs) {
       variables: {handle, selectedOptions},
     }),
     isAls ? context.storefront.query(ALS_PARTS_QUERY) : null,
-    // ECO counts units already in the cart toward the bulk tier (one line per
-    // variant). Re-read after every cart action, like the root loader.
     isFtc ? context.cart.get() : null,
   ]);
 
@@ -162,10 +162,13 @@ function moFields(node: {
     reference?: {image?: {url: string; altText?: string | null} | null} | null;
   }>;
 }) {
-  const out: Record<string, {value: string; url: string | null; alt: string | null}> =
-    {};
+  const out: Record<
+    string,
+    {value: string; url: string | null; alt: string | null}
+  > = {};
   for (const f of node.fields ?? []) {
-    const img = f.reference && 'image' in f.reference ? f.reference.image : null;
+    const img =
+      f.reference && 'image' in f.reference ? f.reference.image : null;
     out[f.key] = {
       value: f.value ?? '',
       url: img?.url ?? null,
@@ -208,75 +211,43 @@ function buildContent(product: ProductFragment) {
       question: f.question?.value ?? '',
       answer: f.answer?.value ?? '',
     })),
-    crossSell: ((product.crossSell?.references?.nodes ?? []) as ReadonlyArray<any>)
-      .filter((n) => n && 'handle' in n)
-      .map((p) => ({
-        handle: p.handle as string,
-        title: p.title as string,
-        img: (p.featuredImage?.url as string) ?? null,
-        imgAlt: (p.featuredImage?.altText as string) ?? (p.title as string),
-        price: (p.priceRange?.minVariantPrice?.amount as string) ?? null,
-      })),
-    downloads: ((product.downloads?.references?.nodes ?? []) as ReadonlyArray<any>)
-      .map((n) => {
-        if (n && 'url' in n && n.url) return {url: n.url as string, label: (n.alt as string) || 'Download'};
-        if (n && 'image' in n && n.image?.url)
-          return {url: n.image.url as string, label: (n.image.altText as string) || 'Download'};
-        return null;
-      })
-      .filter((d): d is {url: string; label: string} => !!d),
+    crossSell: (product.crossSell?.references?.nodes ?? []).filter(isListed),
+    downloads: (product.downloads?.references?.nodes ?? []).flatMap((n) => {
+      if ('url' in n && n.url)
+        return [{url: n.url, label: n.alt || 'Download'}];
+      if ('image' in n && n.image?.url)
+        return [{url: n.image.url, label: n.image.altText || 'Download'}];
+      return [];
+    }),
   };
 }
 
-/* ----------------------------- icons ------------------------------ */
-type IP = {className?: string};
-const Check = ({className}: IP) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M20 6 9 17l-5-5" /></svg>;
-const Plus = ({className}: IP) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className={className}><path d="M12 5v14M5 12h14" /></svg>;
-const Minus = ({className}: IP) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className={className}><path d="M5 12h14" /></svg>;
-const Arrow = ({className}: IP) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
-const Chevron = ({className}: IP) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m6 9 6 6 6-6" /></svg>;
-const Phone = ({className}: IP) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z" /></svg>;
-const Shield = ({className}: IP) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="m9 12 2 2 4-4" /></svg>;
-const Bolt = ({className}: IP) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M13 2 3 14h9l-1 8 10-12h-9z" /></svg>;
-const Ruler = ({className}: IP) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M21.3 8.7 8.7 21.3a1 1 0 0 1-1.4 0l-4.6-4.6a1 1 0 0 1 0-1.4L15.3 2.7a1 1 0 0 1 1.4 0l4.6 4.6a1 1 0 0 1 0 1.4Z" /><path d="m7.5 10.5 2 2M11 7l2 2M14.5 3.5l2 2M4 14l2 2" /></svg>;
-
-/* --------------------------- data (globally shared) ------ */
-// Body-color swatch fallbacks when a Shopify option has no configured swatch.
-const COLOR_HEX: Record<string, string> = {black: '#1c1a17', white: '#f3f1ec'};
-// Soft studio-grey backdrop shared by the gallery slideshow AND the feature
-// rows — lighter toward the top centre, subtly deeper at the edges, so studio
-// product renders (shot on a flat cool-grey seamless) read as one continuous
-// surface instead of a hard rectangle floating on the near-white parchment section.
-// Both use object-contain over this, so the whole fixture is always visible.
-const STUDIO_BG = 'radial-gradient(120% 120% at 50% 32%, #eef0f3 0%, #d9dce1 100%)';
-// Icon keys a content manager can type into a PDP Feature Card's `icon` field.
-const ICONS: Record<string, typeof Bolt> = {
-  ruler: Ruler,
-  bolt: Bolt,
-  shield: Shield,
-  check: Check,
+const COLOR_HEX: Record<string, string> = {
+  black: 'var(--ink)',
+  white: 'var(--canvas)',
 };
-// Prices render from the selected Shopify variant (variant currency) — see money() in the component.
 
-/* ============================ component ============================ */
 export default function ProductRoute() {
   const {ftc, product} = useLoaderData<typeof loader>();
-  return ftc ? <FtcProduct product={product} inCart={ftc.inCart} /> : <ProductPage />;
+  return ftc ? (
+    <FtcProduct product={product} inCart={ftc.inCart} />
+  ) : (
+    <ProductPage key={product.id} />
+  );
 }
 
 function ProductPage() {
   const {product, content, als} = useLoaderData<typeof loader>();
   const {open} = useAside();
   const navigate = useNavigate();
-
-  // Real Shopify variant selection — the buy box, price, availability and
-  // add-to-cart all follow the product's actual options and variants.
+  const b2b = useB2B();
+  const [qty, setQty] = useState(1);
+  const [install, setInstall] = useState(false);
+  const [shape, setShape] = useState('rectangle');
   const selectedVariant = useOptimisticVariant(
     product.selectedOrFirstAvailableVariant,
     getAdjacentAndFirstAvailableVariants(product),
   );
-  // An ALS visitor who hasn't picked a length keeps a clean URL (the ad's
-  // landing state), so the defaults aren't written into it.
   const lengthPending = !!als && !als.lengthChosen;
   useSelectedOptionInUrlParam(
     lengthPending ? [] : (selectedVariant?.selectedOptions ?? []),
@@ -286,757 +257,560 @@ function ProductPage() {
     selectedOrFirstAvailableVariant: selectedVariant,
   });
   const optionValue = (name: string) =>
-    selectedVariant?.selectedOptions?.find((o) => o.name === name)?.value ?? '';
-  const alsSize = optionValue('Size') as Size;
-  const alsFinish = optionValue('Body Color') || DEFAULT_FINISH;
-  const alsCct = optionValue('Color Temperature') || DEFAULT_CCT;
+    selectedVariant?.selectedOptions.find((o) => o.name === name)?.value ?? '';
+  const size = optionValue('Size') as Size;
+  const finish = optionValue('Body Color') || DEFAULT_FINISH;
+  const cct = optionValue('Color Temperature') || DEFAULT_CCT;
+  const title = als ? 'ALS Linear Pendant' : product.title;
+  const path = `/products/${product.handle}`;
+  const design = `${path}/design?${new URLSearchParams({shape, finish, cct})}`;
+  const quoteOnly = product.tags.includes('quote-only');
+  const installable =
+    product.productType !== 'Lighting Accessories' && !als && !quoteOnly;
+  const canBuy = selectedVariant?.availableForSale && !lengthPending;
+  const lines = selectedVariant?.id
+    ? [{merchandiseId: selectedVariant.id, quantity: qty, selectedVariant}]
+    : [];
+  const configSummary = selectedVariant?.selectedOptions
+    .filter((o) => o.name !== 'Title' && !(lengthPending && o.name === 'Size'))
+    .map((o) => o.value)
+    .join(' · ');
+  const quote = (kind: 'pricing' | 'install') =>
+    open('quote', {
+      productTitle: title,
+      variantTitle: configSummary,
+      quantity: qty,
+      path,
+      kind,
+    });
 
-  const [qty, setQty] = useState(1);
-  const [fulfilment, setFulfilment] = useState<'buy' | 'install'>('buy');
-
-  // Real Shopify product media only — no mock fallback (an un-authored product
-  // shows a neutral placeholder, never another product's photos). ALS: the
-  // creative brief's order, minus the flush-mounted renders (C13).
-  const gallery = (
-    als
-      ? GALLERY_ORDER.flatMap((n) =>
-          (product.images?.nodes ?? []).filter((g) => frameIndex(g.url) === n),
-        )
-      : (product.images?.nodes ?? [])
-  ).map((n) => ({
-    id: n.id,
-    src: n.url,
-    alt: n.altText || product.title,
-    frame: frameIndex(n.url),
-  }));
-  // ALS: the assembled shape until a length is picked, then that length's
-  // studio frame. ponytail: frame map in code until variant images are
-  // assigned in Shopify at release.
-  const alsFrame = lengthPending
-    ? FIRST_FRAME
-    : (VARIANT_FRAME[`${alsSize}|${alsFinish}`] ?? FIRST_FRAME);
-
-  // Seeded from the selected variant's image so the first paint already shows
-  // the right finish. Setting it from an effect instead updated state inside a
-  // Suspense boundary mid-hydration, which React logs and recovers from by
-  // discarding the server render.
-  const [active, setActive] = useState(() => {
-    if (als) return Math.max(0, gallery.findIndex((g) => g.frame === alsFrame));
-    const id = selectedVariant?.image?.id;
-    const i = id ? gallery.findIndex((n) => n.id === id) : -1;
-    return i >= 0 ? i : 0;
-  });
-  useEffect(() => {
-    if (!als) return;
-    const i = gallery.findIndex((g) => g.frame === alsFrame);
-    if (i >= 0) setActive(i);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [alsFrame]);
-  const [specOpen, setSpecOpen] = useState(true);
-  const [faqOpen, setFaqOpen] = useState<number | null>(0);
-  // Gallery fit, site-wide rule (no per-product allow-list). Product photos
-  // are room/lifestyle scenes with their own baked backdrop, so they fill the
-  // frame edge-to-edge (object-cover, no padding) — contain-on-a-padded-panel
-  // reads as a picture-in-picture. The ONLY exceptions are renders where the
-  // fixture's full extent must stay visible and cropping would clip it:
-  //   • magnetic track — long horizontal rails/connectors shot on white;
-  //     cover would crop the ends. Contain on a white panel blends seamlessly.
-  //   • track light — a transparent floating render that must never crop.
-  // New products are scenes by default → cover → no code change needed.
-  const noCrop =
-    product.handle.includes('magnetic-track') ||
-    product.handle === 'led-track-light';
-  const galleryFit = noCrop ? 'object-contain' : 'object-cover';
-  const framePad = noCrop ? 'p-6 sm:p-8' : '';
-  // Magnetic-track photos are on a white studio backdrop, so a white panel
-  // lets them blend; the track light keeps the studio-grey panel.
-  const isWhiteBg = product.handle.includes('magnetic-track');
-  const galleryBg = isWhiteBg ? '#ffffff' : STUDIO_BG;
-  // Configured-per-project products (e.g. the Magfinity magnetic track system)
-  // are tagged `quote-only`: the buy box swaps price + add-to-cart for a
-  // "Request a free quote" CTA that opens the quote drawer.
-  const quoteOnly = (product.tags ?? []).includes('quote-only');
-
-  const currency = selectedVariant?.price?.currencyCode ?? 'USD';
+  // Sections pool by quantity, regardless of length or finish. The discount
+  // function awards the better of volume and trade pricing on each line.
+  const tiers = parseTiers(als ? product.volumeTiers?.value : null);
+  const inCart = useAlsCartSections();
+  const tier = tierFor(qty + inCart, tiers);
+  const pricing = (variant?: PartVariant | null) => {
+    const list = Number(variant?.price.amount ?? 0);
+    const trade = b2bPrice(list, variant?.b2bPrices?.value, b2b);
+    const volume = tier ? bulkUnit(list, tier.pct) : list;
+    return {
+      list,
+      unit: Math.min(trade, volume),
+      isTrade: trade < list && trade <= volume,
+    };
+  };
+  const options = als
+    ? SIZES.map((length) => ({
+        length,
+        variant: sectionVariant(als.parts, length, finish, cct),
+      }))
+    : [];
+  const from = options
+    .filter(({variant}) => variant?.availableForSale)
+    .sort((a, b) => pricing(a.variant).unit - pricing(b.variant).unit)[0];
+  const {list, unit, isTrade} = pricing(
+    lengthPending && from ? from.variant : selectedVariant,
+  );
+  const compareAt =
+    list > unit
+      ? list
+      : lengthPending
+        ? 0
+        : Number(selectedVariant?.compareAtPrice?.amount ?? 0);
   const money = (n: number) =>
     new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency,
-      minimumFractionDigits: n % 1 === 0 ? 0 : 2,
+      currency: selectedVariant?.price.currencyCode ?? 'USD',
+      minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
     }).format(n);
-  // A signed-in B2B customer sees their price for this variant (group/customer
-  // percent, or the variant's own fixed B2B price); the list price is struck
-  // through beside it. Shopify applies the same rule in the cart, see
-  // ~/lib/b2b.tsx.
-  const b2b = useB2B();
-  const listAmount = Number(selectedVariant?.price?.amount ?? 0);
-  const unitAmount = b2bPrice(listAmount, selectedVariant?.b2bPrices?.value, b2b);
-  const isB2BPrice = unitAmount < listAmount;
-  const total = unitAmount * qty;
-  const compareAt = isB2BPrice
-    ? listAmount
-    : Number(selectedVariant?.compareAtPrice?.amount ?? 0);
-  const savePct = compareAt > unitAmount
-    ? Math.round(((compareAt - unitAmount) / compareAt) * 100)
-    : 0;
-
-  const safeActive = gallery.length ? Math.min(active, gallery.length - 1) : 0;
-  const heroImg = gallery[safeActive];
-  const atStart = safeActive === 0;
-  const atEnd = safeActive >= gallery.length - 1;
-  const step = (d: 1 | -1) =>
-    setActive((i) => Math.min(Math.max(i + d, 0), gallery.length - 1));
-
-  // Keeps the gallery on the chosen finish when the visitor switches it. The
-  // initial value is already seeded above, so this is a no-op on mount and
-  // React bails out rather than re-rendering.
-  //
-  // Shopify's own mechanism for "show me this colour" is the image assigned to
-  // the variant, so the gallery follows that rather than guessing colour from
-  // filenames — a product whose variants have no image simply stays put.
-  const variantImageId = selectedVariant?.image?.id;
-  useEffect(() => {
-    if (!variantImageId || als) return;
-    const i = gallery.findIndex((g) => g.id === variantImageId);
-    if (i >= 0) setActive(i);
-    // gallery is derived from product.images and stable for the route.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [variantImageId]);
-
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  const [showBar, setShowBar] = useState(false);
-  useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      ([e]) => setShowBar(!e.isIntersecting && e.boundingClientRect.top < 0),
-      {threshold: 0},
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
-  const configSummary =
-    selectedVariant?.selectedOptions
-      ?.filter((o) => o.name !== 'Title')
-      .map((o) => o.value)
-      .join(' · ') ?? '';
-  const canBuy = Boolean(
-    selectedVariant?.availableForSale && selectedVariant?.id && !lengthPending,
-  );
-  // [MOCK: C09] volume tier on the selected quantity (ALS only).
-  const tier = als ? tierFor(qty) : null;
-  const upcoming = als ? nextTier(qty) : null;
-  const tierSave = tier ? total - Math.round(total * (100 - tier.pct)) / 100 : 0;
-  const alsPrices = als ? sizePrices(als.parts) : {};
-  const alsFrom = Math.min(...Object.values(alsPrices));
-  const quoteAbout = (quantity: number, kind: 'install' | 'pricing' = 'install') =>
-    open('quote', {
-      productTitle: lengthPending ? 'ALS sections' : product.title,
-      variantTitle: (lengthPending ? `${alsFinish} · ${alsCct}` : configSummary) || undefined,
-      quantity,
-      path: `/products/${product.handle}`,
-      kind,
-    });
-  const scrollToOptions = () =>
-    document.getElementById('options')?.scrollIntoView({behavior: 'smooth', block: 'center'});
+  const total = money(unit * qty);
   const specs = als
     ? [
         ...content.specs.flatMap((s) => {
+          if (s.label === 'Power' || s.label === 'Lumen output') return [];
           if (!(s.label in SPEC_OVERRIDES)) return [s];
           const v = SPEC_OVERRIDES[s.label];
           return v === null ? [] : [{label: s.label, value: v}];
         }),
-        ...SPEC_EXTRA,
+        ...SIZES.map((s) => ({
+          label: `${s} section`,
+          value: `${OUTPUT[s].lm} · ${OUTPUT[s].w}`,
+        })),
+        {label: 'Use', value: 'Indoor only'},
       ]
     : content.specs;
-  const faqs = als ? ALS_FAQS : content.faqs;
-  // selectedVariant is required, not decorative: useOptimisticCart builds the
-  // pending cart line from it, and without it the add is invisible until the
-  // server round trip lands.
-  const lines = selectedVariant?.id
-    ? [{merchandiseId: selectedVariant.id, quantity: qty, selectedVariant}]
-    : [];
-  // Install is priced per site, so it is a quote, never a cart line. Accessories
-  // opt out entirely: nobody books a C-10 crew to fit a $19 connector, and
-  // offering it there makes the whole choice look automated rather than meant.
-  // ALS: install lives lower on the page (owner: fewer buttons at the buy box).
-  const installable = product.productType !== 'Lighting Accessories' && !als;
-  const wantsInstall = installable && fulfilment === 'install';
-  const requestInstall = () =>
-    open('quote', {
-      productTitle: product.title,
-      variantTitle: configSummary || undefined,
-      quantity: qty,
-      path: `/products/${product.handle}`,
+  const faqs = als
+    ? [
+        {
+          question: 'Can I mount ALS directly to the ceiling?',
+          answer:
+            'ALS hangs from suspension cables. It doesn’t support surface or recessed mounting.',
+        },
+        {
+          question: 'Which connectors do I need?',
+          answer:
+            'Straight runs use the couplers included with the sections. The 3D builder adds the L, T and X connectors for your layout. Y connectors are available separately.',
+        },
+        {
+          question: 'Which dimmer works with ALS?',
+          answer: 'Use a 0–10V dimmer or control system.',
+        },
+      ]
+    : content.faqs;
+
+  const page = useSectionEnter();
+  const [showSpecs, setShowSpecs] = useState(false);
+  const sentinel = useRef<HTMLElement>(null);
+  const [sticky, setSticky] = useState(false);
+  useEffect(() => {
+    const target = sentinel.current;
+    if (!target) return;
+    // Observe the whole buy section. A fast scroll to the top can skip
+    // the button completely on phones when it sits below the first fold.
+    const footer = document.querySelector('footer#contact');
+    const observer = new IntersectionObserver(() => {
+      const pastOptions = target.getBoundingClientRect().bottom <= 0;
+      const inFooter =
+        footer && footer.getBoundingClientRect().top < window.innerHeight;
+      setSticky(pastOptions && !inFooter);
     });
+    observer.observe(target);
+    if (footer) observer.observe(footer);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!sticky) return;
+    document.documentElement.setAttribute('data-buybar', '');
+    return () => document.documentElement.removeAttribute('data-buybar');
+  }, [sticky]);
+
+  const designLink = (
+    <Link to={design} prefetch="intent" className="button-primary w-full">
+      Design in 3D <ArrowRight size={17} aria-hidden />
+    </Link>
+  );
+  const buy =
+    quoteOnly || install ? (
+      <button
+        type="button"
+        className="button-primary min-h-12 w-full"
+        onClick={() => quote(install ? 'install' : 'pricing')}
+      >
+        {install ? 'Request install quote' : 'Request a free quote'}
+      </button>
+    ) : (
+      <AddToCartButton
+        onClick={() => open('cart')}
+        lines={lines}
+        disabled={!canBuy}
+        className={cn(
+          'min-h-12 h-auto px-3 py-2 type-caption-strong tabular-nums sm:w-full',
+          als && 'border border-ink/60 bg-canvas text-ink hover:bg-parchment',
+        )}
+      >
+        {lengthPending ? (
+          'Choose a length'
+        ) : canBuy ? (
+          <span key={total} className="inline-block motion-safe:animate-enter">
+            Add to cart · {total}
+          </span>
+        ) : (
+          'Sold out'
+        )}
+      </AddToCartButton>
+    );
 
   return (
-    <div className="w-full bg-background text-foreground font-body antialiased">
-      {/* breadcrumb */}
-      <div className="mx-auto max-w-[1280px] px-5 pt-6 sm:px-8">
-        <nav className="flex items-center gap-2 text-[12px] text-muted-foreground">
-          <Link to="/" className="hover:text-foreground">Home</Link><span>/</span>
-          <Link to="/collections" className="hover:text-foreground">Catalog</Link><span>/</span>
-          <span className="text-foreground">{product.title}</span>
-        </nav>
-      </div>
-
-      {/* hero: gallery + configurator */}
-      <section className="mx-auto grid max-w-[1280px] grid-cols-1 gap-10 px-5 pb-12 pt-6 sm:px-8 lg:grid-cols-[minmax(0,1.18fr)_minmax(0,0.82fr)] lg:gap-14">
-        {/* gallery */}
-        <div className="min-w-0 lg:sticky lg:top-24 lg:self-start">
-          <div className={`img-zoom group relative overflow-hidden rounded-md ${framePad}`} style={{aspectRatio: '3 / 2', background: galleryBg}}>
-            {heroImg ? (
-              // ALS frames are square with the cables at the top; crop from the
-              // top so the drop (the whole point: it hangs) survives 3:2.
-              <img key={safeActive} src={heroImg.src} alt={heroImg.alt} className={`h-full w-full ${galleryFit}`} style={{animation: 'fadeIn .5s var(--ease-out)', objectPosition: als ? (RENDERING.has(heroImg.frame) ? '50% 0' : '50% 30%') : undefined}} />
-            ) : (
-              <PlaceholderImage aspect="" className="h-full w-full" />
-            )}
-            {als ? (
-              <>
-                {heroImg && RENDERING.has(heroImg.frame) && (
-                  <span className="absolute left-4 top-4"><Tag>Rendering</Tag></span>
-                )}
-                {heroImg && FRAME_CAPTION[heroImg.frame] && (
-                  <span className="absolute bottom-4 left-4"><Tag dark>{FRAME_CAPTION[heroImg.frame]}</Tag></span>
-                )}
-              </>
-            ) : (
-              <div className="absolute left-4 top-4 flex items-center gap-1.5 rounded-sm bg-background/90 px-2.5 py-1 text-[11px] font-medium tracking-wide text-foreground backdrop-blur">
-                <Shield className="h-3.5 w-3.5" /> C-10 licensed install available
-              </div>
-            )}
-            {gallery.length > 1 && (
-              <>
-                {/* Each arrow renders only when it has somewhere to go, so a
-                    disabled-looking control never sits over the photo. */}
-                {!atStart && (
-                  <GalleryArrow side="left" onClick={() => step(-1)} />
-                )}
-                {!atEnd && <GalleryArrow side="right" onClick={() => step(1)} />}
-              </>
-            )}
-          </div>
-          {gallery.length > 1 && (
-            <div className="no-scrollbar mt-3 flex min-w-0 gap-3 overflow-x-auto">
-              {gallery.map((g, i) => (
-                <button key={g.src} onClick={() => setActive(i)} style={{background: galleryBg}} aria-current={safeActive === i}
-                  className={`press relative h-[72px] w-[96px] shrink-0 overflow-hidden rounded-sm ring-inset transition ${safeActive === i ? 'ring-2 ring-foreground' : 'opacity-60 ring-1 ring-border hover:opacity-100'}`}>
-                  <img src={g.src} alt="" className={`h-full w-full ${noCrop ? 'object-contain p-1.5' : 'object-cover'}`} style={als ? {objectPosition: RENDERING.has(g.frame) ? '50% 0' : '50% 30%'} : undefined} />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* configurator / buy box */}
-        <div className="flex min-w-0 flex-col">
-          {(als ? ALS_COPY.eyebrow : content.eyebrow) && (
-            <p className="type-eyebrow">{als ? ALS_COPY.eyebrow : content.eyebrow}</p>
-          )}
-          <h1 className="mt-3 font-heading text-[34px] leading-[1.05] tracking-[-0.02em] sm:text-[40px]">
-            {als ? ALS_COPY.title : product.title}
-          </h1>
-          {(als ? ALS_COPY.subtitle : content.subtitle) && (
-            <p className="mt-4 max-w-md whitespace-pre-line text-[15px] leading-relaxed text-muted-foreground">
-              {als ? ALS_COPY.subtitle : content.subtitle}
+    <div ref={page} data-product-page className="bg-canvas text-ink">
+      <nav
+        aria-label="Breadcrumb"
+        className="container-page type-caption flex min-h-13 items-center gap-2 text-ink-subtle lg:min-h-16"
+      >
+        <Link
+          to="/"
+          className="press inline-flex min-h-11 min-w-11 shrink-0 items-center hover:text-ink"
+        >
+          Home
+        </Link>
+        <ChevronRight size={14} aria-hidden />
+        <Link
+          to="/collections"
+          className="press inline-flex min-h-11 min-w-11 shrink-0 items-center hover:text-ink"
+        >
+          Catalog
+        </Link>
+        <ChevronRight size={14} aria-hidden />
+        <span aria-current="page" className="truncate text-ink-muted">
+          {title}
+        </span>
+      </nav>
+      <section
+        ref={sentinel}
+        className="container-page grid gap-5 pb-section md:grid-cols-[minmax(0,1fr)_minmax(22rem,0.82fr)] md:gap-[4vw] lg:grid-cols-[minmax(0,1.42fr)_minmax(24rem,1fr)] lg:gap-[5vw]"
+      >
+        <Gallery
+          product={product}
+          shape={shape}
+          finish={finish}
+          onShape={setShape}
+          variantId={selectedVariant?.image?.id}
+          alsFrame={
+            als
+              ? lengthPending
+                ? -1
+                : VARIANT_FRAME[`${size}|${finish}`]
+              : undefined
+          }
+        />
+        <div className="min-w-0 self-start wrap-anywhere">
+          <h1 className="type-display">{title}</h1>
+          {(als || content.subtitle) && (
+            <p className="type-body mt-3 max-w-[55ch] text-ink-muted">
+              {als
+                ? 'Link 2, 4 and 8 ft LED sections. Preview your layout in 3D with a parts list and total price.'
+                : content.subtitle}
             </p>
           )}
-
-          {als ? (
-            <div className="mt-6">
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
-                <span className="tnum font-heading text-[32px] leading-none">
-                  {lengthPending ? `From ${money(alsFrom)}` : money(unitAmount)}
-                </span>
-                {!lengthPending && compareAt > unitAmount && (
-                  <s className="text-[15px] text-muted-foreground">{money(compareAt)}</s>
-                )}
-                <span className="text-[13px] text-muted-foreground">
-                  {lengthPending ? 'per section · 2, 4 or 8 ft' : `per ${alsSize} section`}
-                </span>
-                <a href="#shapes" className="ml-auto text-[13px] font-medium text-primary underline-offset-4 hover:underline">
-                  Build a shape ↓
-                </a>
-              </div>
-              {(lengthPending || canBuy) && (
-                <p className="mt-3 flex items-start gap-1.5 text-[13px] font-medium text-foreground">
-                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {ALS_COPY.ship}
-                </p>
+          {!quoteOnly && selectedVariant && (
+            <div
+              aria-live="polite"
+              aria-atomic="true"
+              className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 tabular-nums"
+            >
+              <span
+                key={unit}
+                className="type-tagline motion-safe:animate-enter"
+              >
+                {lengthPending && 'From '}
+                {money(unit)}
+              </span>
+              {compareAt > unit && (
+                <s className="type-body text-ink-subtle">{money(compareAt)}</s>
               )}
-              <ul className="mt-4 flex flex-wrap gap-1.5 text-[12.5px]">
-                {[
-                  lengthPending ? '2,600–10,400 lm' : OUTPUT[alsSize]?.lm,
-                  lengthPending ? '20–80 W' : OUTPUT[alsSize]?.w,
-                  '3000–4000K',
-                  '0–10V dimming',
-                  'CRI 94+',
-                ]
-                  .filter(Boolean)
-                  .map((c) => (
-                    <li key={c} className="tnum rounded-sm border border-border px-2 py-1">{c}</li>
-                  ))}
-              </ul>
-              <p className="mt-3 flex items-center gap-2 text-[13.5px] font-medium">
-                <PendantGlyph className="h-4 w-4 shrink-0" /> {ALS_COPY.mounting}
-              </p>
-              <Mock className="mt-3">
-                <p className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
-                  <Shield className="h-3.5 w-3.5 text-foreground" /> UL Listed · In use since 2019 · 4th generation
-                </p>
-              </Mock>
-            </div>
-          ) : quoteOnly ? (
-            <div className="mt-6">
-              <span className="font-heading text-[24px] leading-none">Priced per project</span>
-              <p className="mt-1.5 text-[12.5px] text-muted-foreground">Configured to your space — get a free quote below.</p>
-            </div>
-          ) : (
-            <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-2">
-              <span className="tnum font-heading text-[32px] leading-none">{money(unitAmount)}</span>
-              {compareAt > unitAmount ? (
-                <>
-                  <s className="text-[15px] text-muted-foreground">{money(compareAt)}</s>
-                  <span className="rounded-sm bg-foreground px-2 py-1 text-[11.5px] font-medium text-background">
-                    {isB2BPrice
-                      ? `B2B price · ${savePct}% off`
-                      : `Save ${money(compareAt - unitAmount)} (${savePct}%)`}
-                  </span>
-                </>
-              ) : null}
-              <span className="text-[12.5px] text-muted-foreground">per fixture</span>
+              <span className="type-caption text-ink-muted">
+                {als ? 'per section' : 'each'}
+                {isTrade
+                  ? ' · Trade price'
+                  : tier
+                    ? ` · Estimated ${tier.pct}% off`
+                    : ''}
+              </span>
             </div>
           )}
-
-          {/* real Shopify variant options */}
+          {als && (
+            <div className="mt-5">
+              {designLink}
+              <h2 className="type-body-strong mt-6 border-t border-border pt-5">
+                Buy individual sections
+              </h2>
+            </div>
+          )}
           <div id="options" className="scroll-mt-28">
             <ProductOptions
               productOptions={productOptions}
               labels={als ? ALS_COPY.optionLabels : undefined}
-              notes={als ? ALS_COPY.cctNote : undefined}
               unselected={lengthPending ? 'Size' : undefined}
-              suffix={
-                als
-                  ? (option, value) =>
-                      option === 'Size' && alsPrices[value as Size]
-                        ? money(alsPrices[value as Size]!)
-                        : undefined
-                  : undefined
-              }
-              hints={
-                als
-                  ? {'Color Temperature': 'Use one light color for every section in a shape.'}
-                  : undefined
-              }
+              suffix={(option, value) => {
+                if (option !== 'Size' || !als) return;
+                const entry = options.find((o) => o.length === value);
+                return entry?.variant
+                  ? money(pricing(entry.variant).unit)
+                  : undefined;
+              }}
               onSelect={(query, option) => {
                 const q = new URLSearchParams(query);
                 if (lengthPending && option !== 'Size') q.delete('Size');
-                void navigate(`?${q}`, {replace: true, preventScrollReset: true});
+                void navigate(`?${q}`, {
+                  replace: true,
+                  preventScrollReset: true,
+                });
               }}
             />
-            {als && (
-              <p className="mt-4 text-[12.5px] text-muted-foreground">
-                <span className="font-medium text-foreground">Mounting:</span> Pendant only
+            {installable && (
+              <fieldset className="mt-5">
+                <legend className="type-caption-strong mb-2">
+                  Installation
+                </legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {['Fixture only', 'With installation'].map((label, i) => (
+                    <button
+                      key={label}
+                      type="button"
+                      className={choice}
+                      aria-pressed={install === Boolean(i)}
+                      onClick={() => setInstall(Boolean(i))}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {install && (
+                  <p className="mt-2 type-caption text-ink-muted">
+                    We quote installation separately for your site.
+                  </p>
+                )}
+              </fieldset>
+            )}
+            <div className="mt-6 flex flex-wrap items-start gap-3 max-[355px]:[&>div:first-child]:justify-between max-[355px]:[&>div:first-child]:w-full">
+              {!quoteOnly && (
+                <Stepper
+                  value={String(qty)}
+                  labels={['Decrease quantity', 'Increase quantity']}
+                  less={qty > 1 ? () => setQty((q) => q - 1) : undefined}
+                  more={() => setQty((q) => q + 1)}
+                />
+              )}
+              <div className="flex-[1_1_10rem]">{buy}</div>
+            </div>
+            {!quoteOnly && !lengthPending && !canBuy && (
+              <button
+                type="button"
+                className="link-line"
+                onClick={() => quote('pricing')}
+              >
+                Ask about availability
+              </button>
+            )}
+            {als && (canBuy || (lengthPending && from)) && (
+              <p className="mt-3 type-caption text-ink-muted">
+                {tier && !isTrade && 'Check your volume discount in the cart. '}
+                Shipping is calculated at checkout.
               </p>
             )}
-          </div>
-
-          {/* qty + add — or a quote CTA for configured-per-project products */}
-          {quoteOnly ? (
-            <QuoteButton className="press mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-sm bg-primary text-[14px] font-medium text-primary-foreground hover:bg-primary/90">
-              Request a free quote <Arrow className="h-4 w-4" />
-            </QuoteButton>
-          ) : (
-            <>
-              {/* The choice sits on the button it changes. As three cards at
-                  the foot of the page it only ever swapped one word on a
-                  control that was scrolled out of sight. */}
-              {installable && (
-                <fieldset className="mt-6">
-                  <legend className="text-[12px] font-medium text-muted-foreground">
-                    How do you want it?
-                  </legend>
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    <FulfilmentOption
-                      selected={!wantsInstall}
-                      onSelect={() => setFulfilment('buy')}
-                      title="Just the fixture"
-                      note="You install it"
-                    />
-                    <FulfilmentOption
-                      selected={wantsInstall}
-                      onSelect={() => setFulfilment('install')}
-                      title="With installation"
-                      note="Our C-10 crew"
-                    />
-                  </div>
-                </fieldset>
-              )}
-
-              <div className="mt-4 flex items-center gap-3">
-                <div className="flex items-center rounded-sm border border-border">
-                  <button onClick={() => setQty((q) => Math.max(1, q - 1))} className="press grid h-12 w-11 place-items-center text-foreground/70 hover:text-foreground"><Minus className="h-4 w-4" /></button>
-                  <span className="tnum w-8 text-center text-[15px]">{qty}</span>
-                  <button onClick={() => setQty((q) => q + 1)} className="press grid h-12 w-11 place-items-center text-foreground/70 hover:text-foreground"><Plus className="h-4 w-4" /></button>
-                </div>
-                <div className="flex-1">
-                  {wantsInstall ? (
-                    // No cart line: we cannot price an install before seeing
-                    // the site, so this opens the request instead of pretending
-                    // to sell something with a number attached.
-                    <button
-                      type="button"
-                      onClick={requestInstall}
-                      className="press inline-flex h-12 w-full items-center justify-center gap-2 rounded-sm bg-primary text-[14px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            {!!tiers.length && (
+              <details id="volume" className="group mt-2">
+                <summary className="type-caption flex min-h-11 cursor-pointer items-center justify-between gap-3 text-ink-muted hover:text-ink">
+                  ALS volume pricing from {tiers[0].min} sections
+                  <ChevronDown
+                    className="motion-safe:transition-transform motion-safe:duration-200 group-open:rotate-180"
+                    size={16}
+                    aria-hidden
+                  />
+                </summary>
+                <div className="type-caption motion-safe:animate-enter">
+                  <p className="mb-2 text-ink-muted">
+                    Mix section lengths and finishes. Estimated rates include
+                    ALS connectors. Check the final discount in the cart.{' '}
+                    {b2b &&
+                      'The estimate uses the lower of your trade and volume prices.'}
+                    {inCart > 0 &&
+                      ` This includes ${inCart} ${inCart === 1 ? 'section' : 'sections'} already in your cart.`}
+                  </p>
+                  {tiers.map((t) => (
+                    <div
+                      key={t.min}
+                      className={cn(
+                        'flex justify-between border-t border-border py-2 tabular-nums',
+                        tier === t ? 'font-medium' : 'text-ink-muted',
+                      )}
                     >
-                      Request install quote <Arrow className="h-4 w-4" />
-                    </button>
-                  ) : (
-                    <AddToCartButton
-                      onClick={() => open('cart')}
-                      lines={lines}
-                      disabled={!canBuy}
-                      className="press h-12 w-full gap-2 rounded-sm text-[14px] sm:w-full"
-                    >
-                      {lengthPending
-                        ? 'Choose a length'
-                        : canBuy
-                          ? <>Add to cart · {money(total)}</>
-                          : 'Sold out'}
-                    </AddToCartButton>
-                  )}
+                      <span>{t.min}+ sections</span>
+                      <span>{t.pct}% off</span>
+                    </div>
+                  ))}
                 </div>
-              </div>
-              {als && !lengthPending && !canBuy && (
-                <button type="button" onClick={() => quoteAbout(qty, 'pricing')} className="mt-3 text-[13px] font-medium text-primary underline-offset-4 hover:underline">
-                  Ask about lead time →
+              </details>
+            )}
+            {!als && content.highlights.length > 0 && (
+              <ul className="type-caption mt-5 space-y-1.5 text-ink-muted">
+                {content.highlights.map((h) => (
+                  <li key={h}>{h}</li>
+                ))}
+              </ul>
+            )}
+            <div className="mt-3 flex flex-wrap gap-x-6">
+              <Link className="link-line" to="/?service=Lighting+plan#quote">
+                Get a free lighting plan
+              </Link>
+              {als && (
+                <button
+                  type="button"
+                  className="link-line"
+                  onClick={() => quote('install')}
+                >
+                  Request installation
                 </button>
               )}
-              {als && !lengthPending && canBuy && (tier || upcoming) && (
-                <Mock className="mt-4">
-                  <p className="tnum text-[12.5px] text-muted-foreground">
-                    {tier ? (
-                      <>
-                        {qty} × {money(Math.round(unitAmount * (100 - tier.pct)) / 100)} per section · You save {money(tierSave)} in cart
-                        {upcoming && <> · Add {upcoming.min - qty} more for {upcoming.pct}% off each</>}
-                      </>
-                    ) : qty === 1 ? (
-                      <a href="#volume" className="text-primary underline-offset-4 hover:underline">
-                        Buy {upcoming!.min}+ sections, save {upcoming!.pct}% ↓
-                      </a>
-                    ) : (
-                      <>Add {upcoming!.min - qty} more section{upcoming!.min - qty > 1 ? 's' : ''} for {upcoming!.pct}% off each</>
-                    )}
-                  </p>
-                </Mock>
-              )}
-            </>
-          )}
-          {!als && content.highlights.length > 0 && (
-            <ul className="mt-5 grid list-none gap-2 rounded-md border border-border bg-parchment px-4 py-3.5 text-[12.5px] leading-snug text-muted-foreground">
-              {content.highlights.slice(0, 4).map((h) => (
-                <li key={h} className="flex items-start gap-2">
-                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-foreground" />
-                  {h}
-                </li>
-              ))}
-            </ul>
-          )}
-          {!als && (
-            <>
-              <a href="#design" className="press mt-3 flex h-11 items-center justify-center gap-2 rounded-sm border border-onyx/25 text-[13.5px] hover:border-foreground">
-                Book a free lighting plan <Arrow className="h-4 w-4" />
-              </a>
-              <p className="mt-3 text-center text-[11.5px] text-muted-foreground">
-                {quoteOnly
-                  ? 'Free design consultation · Licensed installation in LA County'
-                  : wantsInstall
-                    ? 'Priced per site · C-10 licensed, to Title 24 · quoted within one business day'
-                    : 'Ships in 3–5 days · you install it · or from $9/mo'}
-              </p>
-            </>
-          )}
+            </div>
+          </div>
         </div>
       </section>
-      <div ref={sentinelRef} aria-hidden className="h-px w-full" />
-
       {als && (
-        <>
-          <BuildAShape
-            parts={als.parts}
-            finish={alsFinish}
-            cct={alsCct}
-            path={`/products/${product.handle}`}
-          />
-          <AlsProof
-            profileImg={(() => {
-              const g = gallery.find((x) => x.frame === 19);
-              return g ? {src: g.src, alt: 'Close-up of the black ALS aluminum profile and diffuser'} : undefined;
-            })()}
-          />
-        </>
-      )}
-
-      {/* Overflow of the buy-box list, not a repeat of it. */}
-      {!als && content.highlights.length > 4 && (
-        <div className="border-y border-border bg-parchment">
-          <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-center gap-x-8 gap-y-2 px-5 py-4 text-[12px] tracking-wide text-muted-foreground sm:px-8">
-            {content.highlights.slice(4).map((t, i) => <span key={t} className="flex items-center gap-2">{i > 0 && <span className="hidden h-1 w-1 rounded-full bg-border sm:block" />}{t}</span>)}
-          </div>
+        <div className="bg-parchment">
+          <AlsConnectors finish={finish} />
         </div>
       )}
-
-      {/* feature rows + cards (per-product). ALS: replaced by Build a shape +
-          proof (creative F7 — its "Configurable geometry" row never showed one). */}
-      {!als && (content.features.length > 0 || content.featureCards.length > 0) && (
+      {!als && !!content.features.length && (
         <section className="bg-parchment">
-          <div className="mx-auto max-w-[1280px] px-5 py-20 sm:px-8">
-            {content.features.length > 0 && (
-              <div className="space-y-16 md:space-y-24">
-                {content.features.map((f, i) => (
-                  <Reveal key={f.heading + i}>
-                    <div className={`grid grid-cols-1 items-center gap-8 md:grid-cols-2 md:gap-14 ${i % 2 ? 'md:[&>*:first-child]:order-2' : ''}`}>
-                      <div className={`overflow-hidden rounded-lg ${framePad}`} style={{aspectRatio: '3 / 2', background: STUDIO_BG}}>
-                        {f.img ? (
-                          <img src={f.img} alt={f.imgAlt} className={`h-full w-full ${galleryFit}`} />
-                        ) : (
-                          <PlaceholderImage aspect="" className="h-full w-full" />
-                        )}
-                      </div>
-                      <div>
-                        <span className="tnum font-heading text-[14px] text-muted-foreground">0{i + 1}</span>
-                        <h3 className="mt-2 font-heading text-[26px] leading-tight sm:text-[30px]">{f.heading}</h3>
-                        <p className="mt-3 max-w-md whitespace-pre-line text-[15px] leading-relaxed text-muted-foreground">{f.body}</p>
-                      </div>
-                    </div>
-                  </Reveal>
-                ))}
-              </div>
-            )}
-            {content.featureCards.length > 0 && (
-              <div className={`grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3 ${content.features.length > 0 ? 'mt-20' : ''}`}>
-                {content.featureCards.map((f, i) => {
-                  const Icon = ICONS[f.icon] ?? Bolt;
-                  return (
-                    <Reveal key={f.heading + i} delay={i * 60} className="bg-background">
-                      <div className="h-full p-7">
-                        <Icon className="h-6 w-6 text-foreground" />
-                        <h4 className="mt-4 font-heading text-[18px]">{f.heading}</h4>
-                        <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">{f.body}</p>
-                      </div>
-                    </Reveal>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* Geometry / run-length planning moved into the free lighting-plan
-          request (quote drawer) — it drives a quote, not a variant. */}
-
-      {/* specifications */}
-      {(specs.length > 0 || content.downloads.length > 0) && (
-        <section className="bg-parchment">
-          <div className="mx-auto max-w-[1000px] px-5 py-16 sm:px-8">
-            <button onClick={() => setSpecOpen((o) => !o)} className="press flex w-full items-center justify-between border-b border-border pb-4 text-left">
-              <h2 className="font-heading text-[24px]">{als ? 'Specs and documents' : 'Specifications'}</h2>
-              <Chevron className={`h-5 w-5 transition-transform duration-300 ${specOpen ? 'rotate-180' : ''}`} />
-            </button>
-            <div className="grid transition-all duration-500" style={{gridTemplateRows: specOpen ? '1fr' : '0fr'}}>
-              <div className="overflow-hidden">
-                {specs.length > 0 && (
-                  <dl className="grid grid-cols-1 sm:grid-cols-2">
-                    {specs.map((s, i) => (
-                      <div key={s.label + i} className={`flex items-start justify-between gap-6 border-b border-border py-3 ${i % 2 === 0 ? 'sm:pr-8' : 'sm:pl-8'}`}>
-                        <dt className="text-[13px] text-muted-foreground">{s.label}</dt>
-                        <dd className="text-right text-[13px] font-medium">{s.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-                {content.downloads.length > 0 && (
-                  <div className="mt-6 flex flex-wrap gap-3">
-                    {content.downloads.map((d) => <a key={d.url} href={d.url} target="_blank" rel="noopener noreferrer" className="press inline-flex items-center gap-2 rounded-sm border border-border bg-background px-3 py-2 text-[12.5px] hover:border-foreground/40"><Arrow className="h-3.5 w-3.5 -rotate-45" /> {d.label}</a>)}
+          <div className="container-page section-y grid gap-x-8 gap-y-9 md:grid-cols-3">
+            {content.features.map((f) => (
+              <div key={f.heading}>
+                {f.img && (
+                  <div className="media-frame mb-5 aspect-[4/3] bg-tile">
+                    <img
+                      loading="lazy"
+                      className="size-full object-contain"
+                      src={f.img}
+                      alt={f.imgAlt}
+                    />
                   </div>
                 )}
+                <h2 className="type-tagline">{f.heading}</h2>
+                <p className="type-body mt-2 max-w-[58ch] text-ink-muted">
+                  {f.body}
+                </p>
               </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {als && (
-        <div id="volume" className="scroll-mt-24">
-          <AlsShipping prices={alsPrices} quote={() => quoteAbout(20, 'pricing')} />
-        </div>
-      )}
-
-      {/* lighting design service (dark) — ALS gets its own one-button help */}
-      {als ? (
-        <AlsHelp
-          layout={() =>
-            open('quote', {
-              productTitle: 'ALS custom layout',
-              variantTitle: `${alsFinish} · ${alsCct}`,
-              quantity: 1,
-              path: `/products/${product.handle}`,
-              kind: 'pricing',
-            })
-          }
-          install={() => quoteAbout(qty)}
-        />
-      ) : (
-      <section id="design" className="bg-onyx text-white">
-        <div className="mx-auto grid max-w-[1280px] grid-cols-1 items-center gap-10 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:gap-16">
-          <Reveal>
-            <p className="type-eyebrow" style={{color: 'rgba(255,255,255,0.6)'}}>Lighting design service</p>
-            <h2 className="mt-3 font-heading text-[32px] leading-[1.1] sm:text-[40px]">Not sure how many you need? We&apos;ll draw it.</h2>
-            <p className="mt-4 max-w-md text-[15px] leading-relaxed text-white/70">
-              Send us your space — a floor plan or a few photos — and our team returns a free photometric layout with fixture count, spacing and a fixed quote.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-2">
-              {['Office linear', 'Retail linear', 'HoReCa linear'].map((c) => <span key={c} className="rounded-sm border border-white/15 px-3 py-1.5 text-[12.5px] text-white/85">{c}</span>)}
-            </div>
-            <Link to="/lighting-calculator" className="press mt-7 inline-flex h-12 items-center gap-2 rounded-sm bg-primary px-6 text-[14px] font-medium text-primary-foreground hover:bg-primary/90">
-              Start my free lighting plan <Arrow className="h-4 w-4" />
-            </Link>
-          </Reveal>
-          <Reveal delay={80}>
-            <div className="overflow-hidden rounded-lg" style={{aspectRatio: '4 / 3'}}>
-              <img src={serviceImg} alt="Licensed electrician installing a linear fixture" className="h-full w-full object-cover" />
-            </div>
-          </Reveal>
-        </div>
-      </section>
-      )}
-
-      {/* reviews — removed until real Google Business Profile reviews exist
-          (no fabricated testimonials). Re-add from GBP/Places API in step E. */}
-
-      {/* FAQ */}
-      {faqs.length > 0 && (
-        <section className="bg-parchment">
-          <div className="mx-auto max-w-[840px] px-5 py-16 sm:px-8">
-            <Reveal><h2 className="font-heading text-[28px]">Questions, answered</h2></Reveal>
-            <div className="mt-8 divide-y divide-border border-y border-border">
-              {faqs.map((f, i) => {
-                const isOpen = faqOpen === i;
-                return (
-                  <div key={f.question + i}>
-                    <button onClick={() => setFaqOpen(isOpen ? null : i)} className="press flex w-full items-center justify-between gap-6 py-5 text-left">
-                      <span className="text-[15px] font-medium">{f.question}</span>
-                      <Chevron className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
-                    </button>
-                    <div className="grid transition-all duration-300" style={{gridTemplateRows: isOpen ? '1fr' : '0fr'}}>
-                      <div className="overflow-hidden"><p className="whitespace-pre-line pb-5 pr-10 text-[14px] leading-relaxed text-muted-foreground">{f.answer}</p></div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* cross-sell */}
-      {!als && content.crossSell.length > 0 && (
-        <section className="mx-auto max-w-[1280px] px-5 py-20 sm:px-8">
-          <Reveal><h2 className="font-heading text-[28px]">Complete the system</h2></Reveal>
-          <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4">
-            {content.crossSell.map((c, i) => (
-              <Reveal key={c.handle} delay={i * 60}>
-                <Link to={`/products/${c.handle}`} prefetch="intent" className="lift group block">
-                  <div className="overflow-hidden rounded-lg bg-parchment" style={{aspectRatio: '1 / 1'}}>
-                    {c.img ? (
-                      <img src={c.img} alt={c.imgAlt} className="h-full w-full object-cover" />
-                    ) : (
-                      <PlaceholderImage aspect="" className="h-full w-full" />
-                    )}
-                  </div>
-                  <h3 className="mt-3 text-[14px] font-medium">{c.title}</h3>
-                  <p className="mt-0.5 inline-flex items-center gap-1 text-[13px] text-muted-foreground">View <Arrow className="h-3 w-3" /></p>
-                </Link>
-              </Reveal>
             ))}
           </div>
         </section>
       )}
-
-      {/* final CTA — not on ALS: its photo is another maker's pendant
-          (creative F10) and the help block above already asks once. */}
-      {!als && (
-      <section className="relative isolate overflow-hidden">
-        <img src={hero} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover" />
-        <div className="absolute inset-0 -z-10 bg-black/55" />
-        <div className="mx-auto max-w-[900px] px-5 py-24 text-center text-white sm:px-8">
-          <Reveal>
-            <h2 className="mx-auto max-w-xl font-heading text-[34px] leading-[1.1] sm:text-[44px]">Light it properly — without guessing.</h2>
-            <p className="mx-auto mt-4 max-w-md text-[15px] text-white/80">Free lighting plan, licensed installation, California code. Talk to a lighting specialist.</p>
-            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <QuoteButton className="press inline-flex h-12 items-center gap-2 rounded-sm bg-primary px-7 text-[14px] font-medium text-primary-foreground hover:bg-primary/90">Book a free consultation <Arrow className="h-4 w-4" /></QuoteButton>
-              <a href={CONTACT.phoneHref} className="press inline-flex h-12 items-center gap-2 rounded-sm border border-white/40 px-6 text-[14px] text-white hover:bg-white/10"><Phone className="h-4 w-4" /> {CONTACT.phoneDisplay}</a>
-            </div>
-          </Reveal>
-        </div>
-      </section>
+      {!als && !!content.featureCards.length && (
+        <ul className="container-page grid gap-6 pt-section md:grid-cols-3 md:gap-8">
+          {content.featureCards.map((f) => (
+            <li key={f.heading}>
+              <h2 className="type-body-strong">{f.heading}</h2>
+              <p className="type-body mt-1 text-ink-muted">{f.body}</p>
+            </li>
+          ))}
+        </ul>
       )}
-
-      {/* sticky buy bar */}
-      <div className={`fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 backdrop-blur-md transition-transform duration-300 ${showBar ? 'translate-y-0' : 'translate-y-full'}`} style={{transitionTimingFunction: 'var(--ease-out)'}}>
-        <div className="mx-auto flex max-w-[1280px] items-center gap-4 px-5 py-3 sm:px-8">
-          {heroImg && <img src={heroImg.src} alt="" className="hidden h-11 w-14 rounded-sm object-cover sm:block" />}
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[13.5px] font-medium">
-              {als
-                ? lengthPending
-                  ? `ALS sections from ${money(alsFrom)}`
-                  : `ALS ${alsSize} section · ${money(unitAmount)}`
-                : product.title}
-            </p>
-            <p className="truncate text-[11.5px] text-muted-foreground">
-              {als ? (lengthPending ? 'Pendant mount · 2, 4 or 8 ft' : `${alsFinish} · ${alsCct} · Pendant mount`) : configSummary}
+      {!!(specs.length || content.downloads.length) && (
+        <section className="container-page section-y grid gap-5 md:grid-cols-[1fr_2fr] lg:gap-14">
+          <div>
+            <h2 className="type-display-sm">Specifications</h2>
+            {content.downloads.map((d) => (
+              <a key={d.url} href={d.url} className="link-line mr-4">
+                <Download size={16} aria-hidden />
+                {d.label}
+              </a>
+            ))}
+          </div>
+          <div>
+            <dl id="product-specs" className="type-body tabular-nums">
+              {specs.map(({label, value}, index) => (
+                <div
+                  key={label}
+                  className={cn(
+                    'grid grid-cols-[2fr_3fr] gap-5 border-b border-border py-3 first:pt-1',
+                    index >= 4 && !showSpecs && 'max-md:hidden',
+                  )}
+                >
+                  <dt className="text-ink-muted">{label}</dt>
+                  <dd className="wrap-anywhere">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {specs.length > 4 && (
+              <button
+                type="button"
+                className="link-line mt-2 md:hidden"
+                aria-expanded={showSpecs}
+                aria-controls="product-specs"
+                onClick={() => setShowSpecs((v) => !v)}
+              >
+                {showSpecs
+                  ? 'Show fewer specifications'
+                  : 'Show all specifications'}
+                <ChevronDown
+                  size={16}
+                  aria-hidden
+                  className={cn(
+                    'motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out',
+                    showSpecs && 'rotate-180',
+                  )}
+                />
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+      {!!faqs.length && (
+        <section className="container-page grid gap-5 pb-section md:grid-cols-[1fr_2fr] lg:gap-14">
+          <div>
+            <h2 className="type-display-sm">Questions</h2>
+            <a className="link-line mt-2" href={CONTACT.phoneHref}>
+              Call {CONTACT.phoneDisplay}
+            </a>
+          </div>
+          <div>
+            {faqs.map(({question, answer}) => (
+              <details key={question} className="group border-b border-border">
+                <summary className="type-body-strong flex min-h-14 cursor-pointer items-center justify-between gap-5 py-3 hover:text-ink-muted">
+                  {question}
+                  <ChevronDown
+                    size={18}
+                    className="shrink-0 motion-safe:transition-transform motion-safe:duration-200 group-open:rotate-180"
+                    aria-hidden
+                  />
+                </summary>
+                <p className="type-body max-w-[70ch] pb-5 text-ink-muted motion-safe:animate-enter">
+                  {answer}
+                </p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
+      {!!content.crossSell.length && (
+        <section className="container-page pb-section">
+          <h2 className="type-display-sm mb-6">Related products</h2>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4 md:gap-6">
+            {content.crossSell.map((p) => (
+              <Link
+                key={p.id}
+                className="group min-w-0 rounded-lg"
+                to={`/products/${p.handle}`}
+                prefetch="intent"
+              >
+                <div className="media-frame aspect-square bg-tile">
+                  <div className="size-full motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:group-hover:scale-105">
+                    <CatalogImage
+                      handle={p.handle}
+                      image={p.featuredImage}
+                      alt=""
+                      sizes="(min-width: 768px) 23vw, 46vw"
+                    />
+                  </div>
+                </div>
+                <h3 className="type-body mt-3 wrap-anywhere underline-offset-4 group-hover:underline">
+                  {p.title}
+                </h3>
+                {!p.tags.includes('quote-only') && (
+                  <p className="type-caption mt-1 tabular-nums text-ink-muted">
+                    {Number(p.priceRange.maxVariantPrice.amount) >
+                      Number(p.priceRange.minVariantPrice.amount) && 'From '}
+                    <B2BMoney data={p.priceRange.minVariantPrice} />
+                  </p>
+                )}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+      <div
+        ref={(el) => {
+          if (el) el.inert = !sticky;
+        }}
+        aria-hidden={!sticky}
+        className={cn(
+          'fixed inset-x-0 bottom-0 z-30 border-t border-border bg-canvas pb-[env(safe-area-inset-bottom)] motion-safe:transition-[transform,opacity] motion-safe:duration-200 motion-safe:ease-out',
+          !sticky &&
+            'pointer-events-none opacity-0 [transform:translateY(12px)]',
+        )}
+      >
+        <div className="container-page flex items-center justify-between gap-4 py-3">
+          <div className="min-w-0">
+            <p className="type-caption-strong truncate md:text-body">{title}</p>
+            <p className="type-fine truncate text-ink-muted">
+              {configSummary}
+              {qty > 1 && ` × ${qty}`}
             </p>
           </div>
-          {lengthPending ? (
-            <button type="button" onClick={scrollToOptions} className="press inline-flex h-10 shrink-0 items-center rounded-sm bg-primary px-5 text-[13.5px] font-medium text-primary-foreground hover:bg-primary/90">
-              Choose a length
-            </button>
-          ) : quoteOnly ? (
-            <QuoteButton className="press inline-flex h-10 w-auto items-center gap-2 rounded-sm bg-primary px-5 text-[13.5px] font-medium text-primary-foreground hover:bg-primary/90">
-              Request a free quote
-            </QuoteButton>
-          ) : (
-            <>
-              {wantsInstall ? (
-                <button
-                  type="button"
-                  onClick={requestInstall}
-                  className="press inline-flex h-10 shrink-0 items-center gap-2 rounded-sm bg-primary px-5 text-[13.5px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-                >
-                  Request install quote
-                </button>
-              ) : (
-                <>
-                  <span className="tnum hidden font-heading text-[18px] sm:block">{money(total)}</span>
-                  <AddToCartButton
-                    onClick={() => open('cart')}
-                    lines={lines}
-                    disabled={!canBuy}
-                    className="press h-10 w-auto gap-2 rounded-sm px-5 text-[13.5px]"
-                  >
-                    {canBuy ? 'Add to cart' : 'Sold out'}
-                  </AddToCartButton>
-                </>
-              )}
-            </>
-          )}
+          <div className="max-w-2/3 shrink-0">
+            {lengthPending ? designLink : buy}
+          </div>
         </div>
       </div>
-
       <Analytics.ProductView
         data={{
           products: [
@@ -1056,199 +830,338 @@ function ProductPage() {
   );
 }
 
-/* ----------------------------- primitives ----------------------------- */
-function GalleryArrow({
-  side,
-  onClick,
+function Gallery({
+  product,
+  shape,
+  finish,
+  onShape,
+  variantId,
+  alsFrame,
 }: {
-  side: 'left' | 'right';
-  onClick: () => void;
+  product: ProductFragment;
+  shape: string;
+  finish: string;
+  onShape: (shape: string) => void;
+  variantId?: string | null;
+  alsFrame?: number;
 }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={side === 'left' ? 'Previous image' : 'Next image'}
-      className={`press absolute top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-background/85 text-foreground shadow-sm backdrop-blur transition hover:bg-background ${
-        side === 'left' ? 'left-3' : 'right-3'
-      }`}
-    >
-      <Chevron
-        className={`h-5 w-5 ${side === 'left' ? 'rotate-90' : '-rotate-90'}`}
-      />
-    </button>
+  const als = product.handle === ALS_HANDLE;
+  const cutout = cardImage(product.handle);
+  // Only the suspended studio views match the product's mounting method.
+  const photos = als
+    ? SIZES.flatMap((size) =>
+        product.images.nodes
+          .filter(
+            (img) => frameIndex(img.url) === VARIANT_FRAME[`${size}|${finish}`],
+          )
+          .map((img) => ({...img, length: size})),
+      )
+    : product.images.nodes.map((img) => ({...img, length: undefined}));
+  const frames = [
+    ...(als
+      ? [
+          {
+            src: rectangle,
+            alt: '3D layout preview',
+            id: 'preview',
+            length: undefined,
+          },
+        ]
+      : []),
+    ...(cutout
+      ? [{src: cutout, alt: product.title, id: 'cutout', length: undefined}]
+      : []),
+    ...photos.map((p) => ({
+      src: p.url,
+      alt: p.length
+        ? `ALS ${p.length} pendant in ${finish.toLowerCase()}`
+        : p.altText || product.title,
+      id: p.id,
+      length: p.length,
+    })),
+  ];
+  const [failed, setFailed] = useState<string[]>([]);
+  const gallery = frames.filter((f) => !failed.includes(f.src));
+  const initial =
+    als && alsFrame !== -1
+      ? gallery.find((f) => frameIndex(f.src) === alsFrame)?.src
+      : undefined;
+  const [active, setActive] = useState(initial);
+  const previous = useRef(variantId);
+  useEffect(() => {
+    if (als) setActive(initial);
+    else if (previous.current !== variantId && variantId) {
+      setActive(product.images.nodes.find((p) => p.id === variantId)?.url);
+    }
+    previous.current = variantId;
+  }, [als, initial, product.images.nodes, variantId]);
+  const index = Math.max(
+    0,
+    gallery.findIndex((f) => f.src === active),
   );
-}
-
-/** One half of the fulfilment choice. Radio semantics, not two loose buttons. */
-function FulfilmentOption({
-  selected,
-  onSelect,
-  title,
-  note,
-}: {
-  selected: boolean;
-  onSelect: () => void;
-  title: string;
-  note: string;
-}) {
+  const frame = gallery[index];
+  const preview = frame?.id === 'preview';
+  const step = (delta: number) => {
+    if (gallery.length > 1)
+      setActive(gallery[(index + delta + gallery.length) % gallery.length].src);
+  };
+  const start = useRef<React.Touch | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const rail = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = rail.current;
+    const item = list?.children[index];
+    if (!list || !item) return;
+    const parent = list.getBoundingClientRect();
+    const bounds = item.getBoundingClientRect();
+    if (bounds.left < parent.left || bounds.right > parent.right)
+      list.scrollLeft +=
+        bounds.left - parent.left - (parent.width - bounds.width) / 2;
+  }, [index]);
   return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      onClick={onSelect}
-      className={`press rounded-sm border px-3.5 py-2.5 text-left transition-colors ${
-        selected
-          ? 'border-foreground bg-background'
-          : 'border-border bg-parchment hover:border-foreground/40'
-      }`}
+    <div
+      className="min-w-0 md:sticky md:top-24 md:self-start"
+      role="region"
+      aria-label="Product images"
     >
-      <span className="block text-[13.5px] font-medium">{title}</span>
-      <span className="mt-0.5 block text-[12px] text-muted-foreground">
-        {note}
-      </span>
-    </button>
-  );
-}
-
-function Field({label, value, children, tight}: {label: string; value?: string; children: React.ReactNode; tight?: boolean}) {
-  return (
-    <div className={tight ? '' : 'mt-5'}>
-      <div className="mb-2 flex items-baseline justify-between">
-        <span className="text-[12px] font-medium tracking-wide text-foreground">{label}</span>
-        {value && <span className="text-[12px] text-muted-foreground">{value}</span>}
+      <div
+        className="media-frame aspect-[5/4] max-h-[62svh] w-full touch-pan-y bg-tile md:aspect-[5/6] lg:aspect-[5/4]"
+        onTouchStart={(e) => {
+          start.current = e.touches.length === 1 ? e.touches[0] : null;
+        }}
+        onTouchCancel={() => {
+          start.current = null;
+        }}
+        onTouchEnd={(e) => {
+          const a = start.current,
+            b = e.changedTouches[0];
+          start.current = null;
+          if (
+            a &&
+            b &&
+            !e.touches.length &&
+            a.identifier === b.identifier &&
+            Math.abs(a.clientX - b.clientX) > 45 &&
+            Math.abs(a.clientX - b.clientX) > Math.abs(a.clientY - b.clientY)
+          )
+            step(a.clientX > b.clientX ? 1 : -1);
+        }}
+      >
+        {!frame ? (
+          <div className="grid size-full place-content-center justify-items-center gap-2 type-caption text-ink-subtle">
+            <ImageOff aria-hidden />
+            Image unavailable
+          </div>
+        ) : preview ? (
+          <AlsPreview shape={shape} onChange={onShape} />
+        ) : (
+          <button
+            type="button"
+            aria-label={`Enlarge image of ${frame.alt}`}
+            onClick={() => dialog.current?.showModal()}
+            className="group relative block size-full cursor-zoom-in focus-visible:-outline-offset-4"
+          >
+            <img
+              key={frame.src}
+              src={frame.src}
+              alt={frame.alt}
+              fetchPriority="high"
+              className={cn(
+                'size-full object-contain p-[4%] motion-safe:animate-enter',
+                frame.length && 'mix-blend-luminosity',
+              )}
+              onError={() => setFailed((prev) => [...prev, frame.src])}
+            />
+            {frame.length && (
+              <span className="absolute bottom-3 left-3 rounded-sm bg-canvas/95 px-3 py-2 type-caption-strong tabular-nums">
+                {frame.length} · {finish}
+              </span>
+            )}
+            <span className="absolute right-3 bottom-3 grid size-11 place-items-center rounded-sm bg-canvas/80 group-hover:bg-canvas">
+              <Maximize2 size={18} aria-hidden />
+            </span>
+          </button>
+        )}
       </div>
-      {children}
+      {gallery.length > 1 && (
+        <div
+          ref={rail}
+          className="mt-2 flex gap-2 overflow-x-auto p-1 [scrollbar-width:thin]"
+        >
+          {gallery.map((f, i) => (
+            <button
+              key={f.src}
+              type="button"
+              aria-label={`${f.alt}, image ${i + 1} of ${gallery.length}`}
+              aria-pressed={index === i}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                  e.preventDefault();
+                  const next =
+                    (i + (e.key === 'ArrowRight' ? 1 : -1) + gallery.length) %
+                    gallery.length;
+                  setActive(gallery[next].src);
+                  rail.current?.querySelectorAll('button')[next]?.focus();
+                }
+              }}
+              onClick={() => setActive(f.src)}
+              className={cn(
+                'press group relative size-12 shrink-0 overflow-hidden rounded-sm bg-tile hover:ring-1 hover:ring-ink-muted aria-pressed:ring-1 aria-pressed:ring-ink aria-pressed:ring-offset-2 lg:size-16',
+                f.id === 'preview' && 'als-stage',
+              )}
+            >
+              <img
+                src={f.id === 'preview' && shape === 't' ? tee : f.src}
+                srcSet={
+                  f.src.startsWith('https://cdn.shopify.com/')
+                    ? [96, 160]
+                        .map(
+                          (width) =>
+                            `${f.src}${f.src.includes('?') ? '&' : '?'}width=${width} ${width}w`,
+                        )
+                        .join(', ')
+                    : undefined
+                }
+                sizes="(min-width: 1024px) 64px, 48px"
+                alt=""
+                loading="lazy"
+                className={cn(
+                  'size-full object-contain motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:group-hover:scale-105',
+                  f.length && 'pb-4 mix-blend-luminosity',
+                )}
+              />
+              {f.length && (
+                <span
+                  aria-hidden
+                  className="absolute inset-x-0 bottom-0 type-fine tabular-nums"
+                >
+                  {f.length}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+      <dialog
+        ref={dialog}
+        aria-label="Enlarged product photo"
+        className="m-auto h-[92dvh] w-[94vw] max-w-none rounded-lg bg-tile backdrop:bg-black/60 open:motion-safe:animate-enter"
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        <button
+          className="press absolute top-3 right-3 z-10 grid size-11 place-items-center rounded-sm bg-canvas"
+          aria-label="Close enlarged photo"
+          type="button"
+          onClick={() => dialog.current?.close()}
+        >
+          <X size={20} aria-hidden />
+        </button>
+        {frame && !preview && (
+          <img
+            src={frame.src}
+            loading="lazy"
+            alt={frame.alt}
+            className={cn(
+              'size-full object-contain p-5',
+              frame.length && 'mix-blend-luminosity',
+            )}
+          />
+        )}
+      </dialog>
     </div>
   );
 }
-function SelChip({active, onClick, children}: {active: boolean; onClick: () => void; children: React.ReactNode}) {
-  return (
-    <button onClick={onClick} className={`press rounded-sm border px-2 py-2.5 text-center ${active ? 'border-foreground bg-foreground/[0.03] ring-1 ring-foreground' : 'border-border hover:border-foreground/40'}`}>
-      {children}
-    </button>
-  );
-}
 
-/* ------------------- real Shopify variant options ------------------- */
-// Renders the product's actual options/variants in the buy-box chip style.
-// Selecting a value navigates to that variant (via variantUriQuery); the
-// optimistic variant then updates price/availability/add-to-cart.
+const choice =
+  'press type-caption flex min-h-11 min-w-0 flex-col items-center justify-center rounded-sm border border-border px-1 py-2 text-center wrap-anywhere enabled:hover:border-ink-muted aria-pressed:border-ink aria-pressed:bg-parchment aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-ink disabled:cursor-not-allowed disabled:opacity-40';
+
 function ProductOptions({
   productOptions,
   onSelect,
   labels,
-  notes,
   unselected,
   suffix,
-  hints,
 }: {
   productOptions: MappedProductOptions[];
-  onSelect: (variantUriQuery: string, option: string) => void;
-  /** Display names for option names ("Body Color" → "Finish"). */
+  onSelect: (query: string, option: string) => void;
   labels?: Record<string, string>;
-  /** Small muted note after a value ("3000K" → "warm"). */
-  notes?: Record<string, string>;
-  /** Option shown with nothing chosen yet (ALS length on landing). */
   unselected?: string;
-  suffix?: (option: string, value: string) => string | undefined;
-  hints?: Record<string, string>;
+  suffix: (option: string, value: string) => string | undefined;
 }) {
-  return (
-    <>
-      {productOptions.map((option) => {
-        // A single value isn't a choice — don't render it as one.
-        if (option.optionValues.length <= 1) return null;
-        const pending = option.name === unselected;
-        const current = pending
-          ? undefined
-          : option.optionValues.find((v) => v.selected)?.name;
-        const isColor = /colou?r/i.test(option.name);
-        const layout = isColor
-          ? 'flex flex-wrap gap-2.5'
-          : 'grid grid-cols-3 gap-2';
-
-        return (
-          <Field key={option.name} label={labels?.[option.name] ?? option.name} value={current}>
-            <div className={layout}>
-              {option.optionValues.map((value) => {
-                const {
-                  name,
-                  handle,
-                  variantUriQuery,
-                  available,
-                  exists,
-                  isDifferentProduct,
-                  swatch,
-                } = value;
-                const selected = value.selected && !pending;
-                const extra = suffix?.(option.name, name);
-                const note = notes?.[name];
-                const chipClass = cn(
-                  'press rounded-sm border px-3 py-2.5 text-center text-[13px]',
-                  selected
-                    ? 'border-foreground bg-foreground/[0.03] ring-1 ring-foreground'
-                    : 'border-border hover:border-foreground/40',
-                  !available && 'opacity-40',
-                  !exists && 'cursor-not-allowed',
-                );
-                const inner = (
-                  <>
-                    <OptionValueContent
-                      name={name}
-                      swatch={swatch}
-                      isColor={isColor}
-                    />
-                    {(extra || note) && (
-                      <span className="tnum block text-[11.5px] text-muted-foreground">
-                        {extra ?? note}
-                      </span>
-                    )}
-                  </>
-                );
-
-                if (isDifferentProduct) {
-                  // Combined-listing child that lives at another URL.
-                  return (
-                    <Link
-                      key={option.name + name}
-                      to={`/products/${handle}?${variantUriQuery}`}
-                      prefetch="intent"
-                      preventScrollReset
-                      replace
-                      className={chipClass}
-                    >
-                      {inner}
-                    </Link>
-                  );
-                }
-                return (
-                  <button
-                    key={option.name + name}
-                    type="button"
-                    disabled={!exists}
-                    aria-pressed={selected}
-                    onClick={() => {
-                      if (!selected) onSelect(variantUriQuery, option.name);
-                    }}
-                    className={chipClass}
-                  >
-                    {inner}
-                  </button>
-                );
-              })}
-            </div>
-            {hints?.[option.name] && (
-              <p className="mt-2 text-[12px] text-muted-foreground">{hints[option.name]}</p>
-            )}
-          </Field>
-        );
-      })}
-    </>
-  );
+  return productOptions
+    .filter((o) => o.optionValues.length > 1)
+    .map((option) => (
+      <fieldset key={option.name} className="mt-4 min-w-0">
+        <legend className="type-caption-strong mb-2">
+          {labels?.[option.name] ?? option.name}
+        </legend>
+        <div
+          className={cn(
+            'grid gap-2 tabular-nums',
+            option.optionValues.length === 2
+              ? 'grid-cols-2'
+              : option.optionValues.length === 3
+                ? 'grid-cols-3'
+                : option.optionValues.length === 4
+                  ? 'grid-cols-4'
+                  : 'grid-cols-3 min-[370px]:grid-cols-5 md:grid-cols-3 lg:grid-cols-5',
+          )}
+        >
+          {option.optionValues.map((value) => {
+            const {
+              name,
+              swatch,
+              exists,
+              available,
+              isDifferentProduct,
+              variantUriQuery,
+              handle,
+            } = value;
+            const active = value.selected && unselected !== option.name;
+            const extra = suffix(option.name, name);
+            const label = (
+              <>
+                <OptionValueContent
+                  name={name}
+                  swatch={swatch}
+                  isColor={/colou?r|finish/i.test(option.name)}
+                />
+                {extra && (
+                  <span className="type-fine text-ink-muted">{extra}</span>
+                )}
+                {!available && <span className="type-fine">Sold out</span>}
+              </>
+            );
+            return isDifferentProduct ? (
+              <Link
+                key={name}
+                className={choice}
+                prefetch="intent"
+                replace
+                preventScrollReset
+                to={`/products/${handle}?${variantUriQuery}`}
+              >
+                {label}
+              </Link>
+            ) : (
+              <button
+                key={name}
+                type="button"
+                className={choice}
+                disabled={!exists || !available}
+                aria-pressed={active}
+                onClick={() => {
+                  if (!active) onSelect(variantUriQuery, option.name);
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+    ));
 }
-
 function OptionValueContent({
   name,
   swatch,
@@ -1259,7 +1172,8 @@ function OptionValueContent({
   isColor: boolean;
 }) {
   const image = swatch?.image?.previewImage?.url;
-  const color = swatch?.color ?? (isColor ? COLOR_HEX[name.toLowerCase()] : undefined);
+  const color =
+    swatch?.color ?? (isColor ? COLOR_HEX[name.toLowerCase()] : undefined);
 
   if (isColor && (color || image)) {
     return (
@@ -1351,9 +1265,12 @@ const PRODUCT_FRAGMENT = `#graphql
           ... on Product {
             id
             title
-            handle
-            featuredImage { url altText }
-            priceRange { minVariantPrice { amount currencyCode } }
+            ...Listing
+            tags
+            priceRange {
+              minVariantPrice { amount currencyCode }
+              maxVariantPrice { amount currencyCode }
+            }
           }
         }
       }
@@ -1379,6 +1296,7 @@ const PRODUCT_FRAGMENT = `#graphql
     }
   }
   ${PRODUCT_VARIANT_FRAGMENT}
+  ${LISTING_FRAGMENT}
 ` as const;
 
 const PRODUCT_QUERY = `#graphql
@@ -1401,6 +1319,7 @@ const PRODUCT_QUERY = `#graphql
 const ALS_PARTS_QUERY = `#graphql
   fragment AlsPartVariant on ProductVariant {
     id
+    b2bPrices: metafield(namespace: "custom", key: "b2b_prices") { value }
     availableForSale
     price { amount currencyCode }
     selectedOptions { name value }

@@ -130,7 +130,8 @@ export function shorten(g: Grid, x: number, y: number): Grid | null {
   if (a.length !== 1 || g.size < 2) return null;
   const next = new Set(g);
   next.delete(edge(x, y, a[0]));
-  return next;
+  // Removing the last leg of a T can merge two arms into an overlong run.
+  return fits(next) ? next : null;
 }
 
 /** Remove the arm from the open end at (x, y) back to its branch; null on a plain path. */
@@ -145,7 +146,7 @@ export function removeArm(g: Grid, x: number, y: number): Grid | null {
     p = step(p, d);
     const rest = armsAt(next, p[0], p[1]);
     // 0 arms left: the arm was the whole layout. 2+: we reached the branch.
-    if (rest.length !== 1) return rest.length ? next : null;
+    if (rest.length !== 1) return rest.length && fits(next) ? next : null;
     d = rest[0];
   }
   return null;

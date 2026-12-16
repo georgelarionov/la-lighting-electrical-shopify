@@ -45,7 +45,7 @@ export function CartMain({layout, cart: originalCart}: CartMainProps) {
   const childrenMap = getLineItemChildrenMap(cart?.lines?.nodes ?? []);
 
   const lines = (
-    <ul aria-labelledby="cart-lines" className="flex flex-col">
+    <ul aria-label="Line items" className="flex flex-col">
       {(cart?.lines?.nodes ?? []).map((line) => {
         // we do not render non-parent lines at the root of the cart
         if ('parentRelationship' in line && line.parentRelationship?.parent) {
@@ -66,11 +66,6 @@ export function CartMain({layout, cart: originalCart}: CartMainProps) {
   return (
     <section aria-label={layout === 'page' ? 'Cart page' : 'Cart drawer'}>
       <CartEmpty hidden={linesCount} layout={layout} />
-      {cartHasItems ? (
-        <div className="sr-only" id="cart-lines">
-          Line items
-        </div>
-      ) : null}
       {cartHasItems ? (
         layout === 'page' ? (
           <div className="grid gap-10 lg:grid-cols-[1fr_360px] lg:gap-14">
@@ -104,7 +99,7 @@ function CartEmpty({
       <Link
         to="/collections"
         prefetch="viewport"
-        className="mt-5 inline-flex h-11 items-center justify-center rounded-[2px] bg-primary px-6 type-caption-strong text-white transition-colors hover:bg-primary/90"
+        className="button-primary mt-5"
       >
         Continue shopping
       </Link>

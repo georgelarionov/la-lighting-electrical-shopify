@@ -1,5 +1,5 @@
 import {Await, Link} from 'react-router';
-import {Suspense, useId} from 'react';
+import {Suspense, useEffect, useId, useState} from 'react';
 import {useOptimisticCart} from '@shopify/hydrogen';
 import type {CartApiQueryFragment, NavQuery} from 'storefrontapi.generated';
 import {Aside, useAside} from '~/components/Aside';
@@ -31,6 +31,12 @@ export function PageLayout({
 }: PageLayoutProps) {
   return (
     <Aside.Provider>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-2 focus:z-100 focus:rounded-sm focus:bg-canvas focus:px-4 focus:py-3"
+      >
+        Skip to main content
+      </a>
       <CartAside cart={cart} />
       <SearchAside />
       <QuoteAside />
@@ -40,30 +46,39 @@ export function PageLayout({
         isLoggedIn={isLoggedIn}
         publicStoreDomain={publicStoreDomain}
       />
-      <main className="min-h-[60vh]">{children}</main>
-      <Footer nav={nav} />
+      <main id="main" tabIndex={-1} className="min-h-[60vh] outline-none">
+        {children}
+      </main>
+      <Footer nav={nav} isLoggedIn={isLoggedIn} />
       <VisualizerPill />
     </Aside.Provider>
   );
 }
 
-/**
- * The step between "add to cart" and the cart page.
- *
- * Adding from a product page used to redirect straight to /cart, which threw
- * away where you were mid-browse. This confirms the add in place instead: the
- * line appears immediately (the optimistic cart renders it before the server
- * answers), and you either carry on, open the full cart, or check out. The
- * header cart icon still goes to /cart — this drawer is the confirmation, not
- * the cart itself.
- */
+/** Mount lazily, then keep the drawer painted through its exit. */
 function CartAside({cart}: {cart: PageLayoutProps['cart']}) {
+  const {type} = useAside();
+  const [visited, setVisited] = useState(false);
+  useEffect(() => {
+    if (type === 'cart') setVisited(true);
+  }, [type]);
+  if (!visited && type !== 'cart') return null;
   return (
     <Aside type="cart" heading="Added to cart">
       <Suspense
         fallback={<p className="type-body text-ink-subtle">Loading cart…</p>}
       >
-        <Await resolve={cart}>
+        <Await
+          resolve={cart}
+          errorElement={
+            <p role="alert">
+              Couldn’t load the cart.{' '}
+              <Link className="link-line" to="/cart">
+                View cart
+              </Link>
+            </p>
+          }
+        >
           {(cart) => <CartDrawerBody cart={cart} />}
         </Await>
       </Suspense>
@@ -73,9 +88,6 @@ function CartAside({cart}: {cart: PageLayoutProps['cart']}) {
 
 function CartDrawerBody({cart}: {cart: CartApiQueryFragment | null}) {
   const {close} = useAside();
-  // The resolved promise still holds the pre-add cart until the root loader
-  // revalidates, so the count has to come from the optimistic cart — otherwise
-  // the drawer opens on the very first add with its buttons missing.
   const optimistic = useOptimisticCart(cart);
   if (!optimistic?.totalQuantity) {
     return <CartMain cart={cart} layout="aside" />;
@@ -91,15 +103,15 @@ function CartDrawerBody({cart}: {cart: CartApiQueryFragment | null}) {
           <a
             href={optimistic.checkoutUrl}
             target="_self"
-            className="press inline-flex h-11 items-center justify-center rounded-[2px] border border-hairline px-6 type-caption font-medium text-ink transition-colors hover:border-ink"
+            className="button-secondary"
           >
-            Fast Checkout
+            Fast checkout
           </a>
         ) : null}
         <button
           type="button"
           onClick={close}
-          className="type-caption text-ink-subtle transition-colors hover:text-ink"
+          className="link-line text-ink-subtle hover:text-ink"
         >
           Continue shopping
         </button>
@@ -112,23 +124,24 @@ function SearchAside() {
   const queriesDatalistId = useId();
   return (
     <Aside type="search" heading="Search">
-      <div className="predictive-search flex flex-col gap-4">
+      <div className="flex flex-col gap-5 wrap-anywhere">
         <SearchFormPredictive>
-          {({fetchResults, goToSearch, inputRef}) => (
+          {({fetchResults, inputRef}) => (
             <div className="flex items-center gap-2">
               <input
                 name="q"
                 onChange={fetchResults}
                 onFocus={fetchResults}
-                placeholder="Search products, collections…"
+                placeholder="Search lighting"
                 ref={inputRef}
                 type="search"
+                aria-label="Search products and collections"
                 list={queriesDatalistId}
-                className="h-11 w-full rounded-[2px] border border-input bg-canvas px-4 type-body text-ink outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+                className="h-11 min-w-0 w-full rounded-sm border border-input bg-canvas px-3 type-body text-ink placeholder:text-ink-subtle"
               />
               <button
-                onClick={goToSearch}
-                className="h-11 shrink-0 rounded-[2px] bg-primary px-5 type-caption font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                type="submit"
+                className="button-primary shrink-0 px-4 py-2"
               >
                 Search
               </button>
@@ -141,7 +154,11 @@ function SearchAside() {
             const {articles, collections, pages, products, queries} = items;
 
             if (state === 'loading' && term.current) {
-              return <div className="type-caption text-ink-subtle">Loading…</div>;
+              return (
+                <div role="status" className="type-caption text-ink-subtle">
+                  Searching…
+                </div>
+              );
             }
 
             if (!total) {
@@ -150,6 +167,9 @@ function SearchAside() {
 
             return (
               <>
+                <span role="status" className="sr-only">
+                  Suggestions for {term.current}
+                </span>
                 <SearchResultsPredictive.Queries
                   queries={queries}
                   queriesDatalistId={queriesDatalistId}
@@ -177,10 +197,10 @@ function SearchAside() {
                 {term.current && total ? (
                   <Link
                     onClick={closeSearch}
-                    to={`${SEARCH_ENDPOINT}?q=${term.current}`}
-                    className="type-caption font-medium text-primary underline-offset-4 hover:underline"
+                    to={`${SEARCH_ENDPOINT}?q=${encodeURIComponent(term.current)}`}
+                    className="link-line"
                   >
-                    View all results for “{term.current}” →
+                    View all results for “{term.current}”
                   </Link>
                 ) : null}
               </>

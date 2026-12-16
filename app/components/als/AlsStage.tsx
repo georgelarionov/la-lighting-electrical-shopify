@@ -30,25 +30,90 @@ type Solid = {
   wash?: P3[];
 };
 
-function box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Face[] {
+function box(
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+  z0: number,
+  z1: number,
+): Face[] {
   // The top face is never seen from below, so it is not drawn.
   return [
-    {n: [0, 0, -1], bottom: true, pts: [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]]},
-    {n: [0, -1, 0], pts: [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]},
-    {n: [0, 1, 0], pts: [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]]},
-    {n: [-1, 0, 0], pts: [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]]},
-    {n: [1, 0, 0], pts: [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]},
+    {
+      n: [0, 0, -1],
+      bottom: true,
+      pts: [
+        [x0, y0, z0],
+        [x1, y0, z0],
+        [x1, y1, z0],
+        [x0, y1, z0],
+      ],
+    },
+    {
+      n: [0, -1, 0],
+      pts: [
+        [x0, y0, z0],
+        [x1, y0, z0],
+        [x1, y0, z1],
+        [x0, y0, z1],
+      ],
+    },
+    {
+      n: [0, 1, 0],
+      pts: [
+        [x0, y1, z0],
+        [x1, y1, z0],
+        [x1, y1, z1],
+        [x0, y1, z1],
+      ],
+    },
+    {
+      n: [-1, 0, 0],
+      pts: [
+        [x0, y0, z0],
+        [x0, y1, z0],
+        [x0, y1, z1],
+        [x0, y0, z1],
+      ],
+    },
+    {
+      n: [1, 0, 0],
+      pts: [
+        [x1, y0, z0],
+        [x1, y1, z0],
+        [x1, y1, z1],
+        [x1, y0, z1],
+      ],
+    },
   ];
 }
 
 const CEIL = H_PROF + DROP;
-const band = (horiz: boolean, a: number, b: number, c: number, w: number): P3[] =>
+const band = (
+  horiz: boolean,
+  a: number,
+  b: number,
+  c: number,
+  w: number,
+): P3[] =>
   horiz
-    ? [[a, c - w, CEIL], [b, c - w, CEIL], [b, c + w, CEIL], [a, c + w, CEIL]]
-    : [[c - w, a, CEIL], [c + w, a, CEIL], [c + w, b, CEIL], [c - w, b, CEIL]];
+    ? [
+        [a, c - w, CEIL],
+        [b, c - w, CEIL],
+        [b, c + w, CEIL],
+        [a, c + w, CEIL],
+      ]
+    : [
+        [c - w, a, CEIL],
+        [c + w, a, CEIL],
+        [c + w, b, CEIL],
+        [c - w, b, CEIL],
+      ];
 
 function solidsOf(shape: ShapeSize): Solid[] {
-  const isNode = (x: number, y: number) => shape.nodes.some((n) => n.x === x && n.y === y);
+  const isNode = (x: number, y: number) =>
+    shape.nodes.some((n) => n.x === x && n.y === y);
   const out: Solid[] = [];
   shape.segs.forEach((g, i) => {
     const horiz = g.y1 === g.y2;
@@ -65,11 +130,23 @@ function solidsOf(shape: ShapeSize): Solid[] {
     out.push({
       key: `s${i}`,
       part: `section-${b - a} ft`,
-      faces: horiz ? box(A, B, c - hw, c + hw, 0, H_PROF) : box(c - hw, c + hw, A, B, 0, H_PROF),
+      faces: horiz
+        ? box(A, B, c - hw, c + hw, 0, H_PROF)
+        : box(c - hw, c + hw, A, B, 0, H_PROF),
       center: at(0.5, H_PROF / 2),
       diffuser: horiz
-        ? [[A + e, c - iw, -0.001], [B - e, c - iw, -0.001], [B - e, c + iw, -0.001], [A + e, c + iw, -0.001]]
-        : [[c - iw, A + e, -0.001], [c + iw, A + e, -0.001], [c + iw, B - e, -0.001], [c - iw, B - e, -0.001]],
+        ? [
+            [A + e, c - iw, -0.001],
+            [B - e, c - iw, -0.001],
+            [B - e, c + iw, -0.001],
+            [A + e, c + iw, -0.001],
+          ]
+        : [
+            [c - iw, A + e, -0.001],
+            [c + iw, A + e, -0.001],
+            [c + iw, B - e, -0.001],
+            [c - iw, B - e, -0.001],
+          ],
       cables: [at(0.1, H_PROF), at(0.9, H_PROF)],
       // Indirect light spreads: ~2.5 ft past each side, fading out (radial fill).
       wash: band(horiz, A - 1.5, B + 1.5, c, 2.6),
@@ -90,16 +167,48 @@ function solidsOf(shape: ShapeSize): Solid[] {
 /* Finish × lights → face colors. Lit = dark room, the light is the only source. */
 const PAINT = {
   Black: {
-    lit: {key: '#34363b', fill: '#1b1c1f', end: '#26282c', bottom: '#111214', off: '#8d8f93'},
-    unlit: {key: '#45474c', fill: '#1f2023', end: '#2f3135', bottom: '#18191b', off: '#e6e6e3'},
+    lit: {
+      key: '#34363b',
+      fill: '#1b1c1f',
+      end: '#26282c',
+      bottom: '#111214',
+      off: '#8d8f93',
+    },
+    unlit: {
+      key: '#45474c',
+      fill: '#1f2023',
+      end: '#2f3135',
+      bottom: '#18191b',
+      off: '#e6e6e3',
+    },
   },
   White: {
-    lit: {key: '#d4d6d9', fill: '#8f9297', end: '#b2b5b9', bottom: '#7d8085', off: '#9a9ca0'},
-    unlit: {key: '#fbfbfb', fill: '#c9cbce', end: '#dedfe1', bottom: '#d3d5d8', off: '#f4f4f2'},
+    lit: {
+      key: '#d4d6d9',
+      fill: '#8f9297',
+      end: '#b2b5b9',
+      bottom: '#7d8085',
+      off: '#9a9ca0',
+    },
+    unlit: {
+      key: '#fbfbfb',
+      fill: '#c9cbce',
+      end: '#dedfe1',
+      bottom: '#d3d5d8',
+      off: '#f4f4f2',
+    },
   },
 } as const;
-export const CORE: Record<string, string> = {'3000K': '#fff1dc', '3500K': '#fff8ee', '4000K': '#f5f8ff'};
-export const BLOOM: Record<string, string> = {'3000K': '#ffb15a', '3500K': '#ffd6a0', '4000K': '#cfe0ff'};
+const CORE: Record<string, string> = {
+  '3000K': '#fff',
+  '3500K': '#fafcff',
+  '4000K': '#ecf3ff',
+};
+const BLOOM: Record<string, string> = {
+  '3000K': '#fff',
+  '3500K': '#f5f8ff',
+  '4000K': '#cfe0ff',
+};
 
 export function AlsStage({
   shape,
@@ -128,9 +237,8 @@ export function AlsStage({
   const [view, setView] = useState(VIEW);
   const target = useRef(VIEW);
   const frame = useRef(0);
-  const drag = useRef<{x: number; y: number} | null>(null);
+  const drag = useRef<{id: number; x: number; y: number} | null>(null);
   const [touched, setTouched] = useState(false);
-  const [intro, setIntro] = useState(true);
 
   useEffect(() => {
     const el = wrap.current;
@@ -140,36 +248,35 @@ export function AlsStage({
       if (width && height) setSize({w: width, h: height});
     });
     ro.observe(el);
-    const t = setTimeout(() => setIntro(false), 2600);
+    const cancel = () => {
+      drag.current = null;
+    };
+    window.addEventListener('blur', cancel);
     return () => {
       ro.disconnect();
-      clearTimeout(t);
+      window.removeEventListener('blur', cancel);
       cancelAnimationFrame(frame.current);
     };
   }, []);
 
-  // Ease the view toward the target: drag sets the target, this follows it.
-  const kick = () => {
-    cancelAnimationFrame(frame.current);
-    const step = () => {
-      setView((v) => {
-        const t = v.t + (target.current.t - v.t) * 0.16;
-        const p = v.p + (target.current.p - v.p) * 0.16;
-        const done = Math.abs(target.current.t - t) < 0.05 && Math.abs(target.current.p - p) < 0.05;
-        if (!done) frame.current = requestAnimationFrame(step);
-        return done ? target.current : {t, p};
-      });
-    };
-    frame.current = requestAnimationFrame(step);
-  };
-  const turn = (dt: number, dp = 0) => {
+  // Keep the view attached to the pointer. Even on high-frequency input,
+  // draw at most once per frame, with no inertia after release.
+  const turn = (dt: number, dp = 0, immediate = false) => {
     target.current = {
       t: target.current.t + dt,
       p: Math.min(62, Math.max(16, target.current.p + dp)),
     };
     setTouched(true);
-    kick();
+    if (immediate) {
+      setView(target.current);
+    } else if (!frame.current) {
+      frame.current = requestAnimationFrame(() => {
+        frame.current = 0;
+        setView(target.current);
+      });
+    }
   };
+  const yaw = ((Math.round(view.t) % 360) + 360) % 360;
 
   /* ------------------------------ projection ------------------------------ */
   const {w: W, h: H} = size;
@@ -178,22 +285,23 @@ export function AlsStage({
   const ys = shape.segs.flatMap((g) => [g.y1, g.y2]);
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
   const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-  const R = Math.max(1, ...shape.segs.flatMap((g) => [Math.hypot(g.x1 - cx, g.y1 - cy), Math.hypot(g.x2 - cx, g.y2 - cy)]));
-  const p0 = (VIEW.p * Math.PI) / 180;
-  // Fit at the default pitch so the scale never pumps while you drag.
-  const scale = Math.min(
-    // Phones leave room for the up/down slider on the right edge.
-    ((W < 640 ? 0.34 : 0.42) * W) / R,
-    (0.34 * H) / (R * Math.sin(p0) + DROP * Math.cos(p0) * 0.6),
-    H * 0.17,
+  const R = Math.max(
+    1,
+    ...shape.segs.flatMap((g) => [
+      Math.hypot(g.x1 - cx, g.y1 - cy),
+      Math.hypot(g.x2 - cx, g.y2 - cy),
+    ]),
   );
   const cam = R * 2.4 + 9;
   const th = (view.t * Math.PI) / 180;
   const ph = (view.p * Math.PI) / 180;
-  const [ct, st, cp, sp] = [Math.cos(th), Math.sin(th), Math.cos(ph), Math.sin(ph)];
-  const ox = W / 2;
-  const oy = H * 0.5 + DROP * Math.cos(p0) * scale * 0.42;
-  const pr = ([x, y, z]: P3) => {
+  const [ct, st, cp, sp] = [
+    Math.cos(th),
+    Math.sin(th),
+    Math.cos(ph),
+    Math.sin(ph),
+  ];
+  const project = ([x, y, z]: P3) => {
     const dx = x - cx;
     const dy = y - cy;
     const xr = dx * ct - dy * st;
@@ -201,7 +309,31 @@ export function AlsStage({
     const up = -yr * sp + z * cp;
     const d = yr * cp + z * sp;
     const s = cam / (cam + d);
-    return {x: ox + xr * s * scale, y: oy - up * s * scale, d, s};
+    return {x: xr * s, y: -up * s, d, s};
+  };
+  // Fit both the housing and suspension in every orientation. Use a stable
+  // scale while turning, reducing it only when a corner reaches the margin.
+  const points = solids.flatMap((s) => [
+    ...s.faces[0].pts.map(project),
+    ...(s.cables ?? []).map(([x, y]) => project([x, y, H_PROF + DROP])),
+  ]);
+  const left = Math.min(...points.map((p) => p.x));
+  const right = Math.max(...points.map((p) => p.x));
+  const top = Math.min(...points.map((p) => p.y));
+  const bottom = Math.max(...points.map((p) => p.y));
+  const inset = W < 500 ? 52 : 86;
+  const safeHeight = Math.max(90, H - (H < 460 ? 132 : 210));
+  const scale = Math.min(
+    (W - inset * 2) / (right - left),
+    safeHeight / (bottom - top),
+    (W * 0.44) / R,
+    safeHeight * 0.185,
+  );
+  const ox = (W - (left + right) * scale) / 2;
+  const oy = (H - (top + bottom) * scale) / 2 - (H < 460 ? 8 : 16);
+  const pr = (p: P3) => {
+    const {x, y, d, s} = project(p);
+    return {x: ox + x * scale, y: oy + y * scale, d, s};
   };
   const poly = (pts: P3[]) =>
     pts
@@ -214,7 +346,8 @@ export function AlsStage({
   // Key light from the viewer's upper left: sides turned to it read lighter.
   const keyLit = ([nx, ny]: P3) => nx * ct - ny * st < 0;
 
-  const paint = PAINT[finish === 'White' ? 'White' : 'Black'][lit ? 'lit' : 'unlit'];
+  const paint =
+    PAINT[finish === 'White' ? 'White' : 'Black'][lit ? 'lit' : 'unlit'];
   const sorted = [...solids].sort((a, b) => pr(b.center).d - pr(a.center).d);
   const core = CORE[cct] ?? CORE['3500K'];
   const bloom = BLOOM[cct] ?? BLOOM['3500K'];
@@ -226,27 +359,42 @@ export function AlsStage({
   const E = Math.ceil(R + 7);
   const grid: Array<[P3, P3]> = [];
   for (let k = -E; k <= E; k += 2) {
-    grid.push([[cx + k, cy - E, H_PROF + DROP], [cx + k, cy + E, H_PROF + DROP]]);
-    grid.push([[cx - E, cy + k, H_PROF + DROP], [cx + E, cy + k, H_PROF + DROP]]);
+    grid.push([
+      [cx + k, cy - E, H_PROF + DROP],
+      [cx + k, cy + E, H_PROF + DROP],
+    ]);
+    grid.push([
+      [cx - E, cy + k, H_PROF + DROP],
+      [cx + E, cy + k, H_PROF + DROP],
+    ]);
   }
   const ceilC = pr([cx, cy, H_PROF + DROP]);
 
   // Section lengths, set just outside the layout. Sections drawn shorter
   // than a label (big layouts, phones) go unlabeled rather than pile up.
-  const labels = shape.segs.flatMap((g, i) => {
-    const a = pr([g.x1, g.y1, 0]);
-    const b = pr([g.x2, g.y2, 0]);
-    if (Math.hypot(a.x - b.x, a.y - b.y) < 52) return [];
-    const horiz = g.y1 === g.y2;
-    const len = Math.abs(g.x2 - g.x1) + Math.abs(g.y2 - g.y1);
-    const mx = (g.x1 + g.x2) / 2;
-    const my = (g.y1 + g.y2) / 2;
-    const off = 0.75;
-    const p = horiz
-      ? pr([mx, my + (Math.sign(my - cy) || 1) * off, 0])
-      : pr([mx + (Math.sign(mx - cx) || 1) * off, my, 0]);
-    return [{key: i, x: p.x, y: p.y, text: `${len} ft`}];
-  });
+  const labels = shape.segs
+    .flatMap((g, i) => {
+      const a = pr([g.x1, g.y1, 0]);
+      const b = pr([g.x2, g.y2, 0]);
+      if (Math.hypot(a.x - b.x, a.y - b.y) < 52) return [];
+      const horiz = g.y1 === g.y2;
+      const len = Math.abs(g.x2 - g.x1) + Math.abs(g.y2 - g.y1);
+      const mx = (g.x1 + g.x2) / 2;
+      const my = (g.y1 + g.y2) / 2;
+      const off = Math.max(0.75, 23 / scale);
+      const p = horiz
+        ? pr([mx, my + (Math.sign(my - cy) || 1) * off, 0])
+        : pr([mx + (Math.sign(mx - cx) || 1) * off, my, 0]);
+      if (p.x < 28 || p.x > W - (lit ? 66 : 28) || p.y < 54 || p.y > H - 66)
+        return [];
+      return [{key: i, x: p.x, y: p.y, text: `${len} ft`}];
+    })
+    .filter(
+      (l, i, all) =>
+        !all
+          .slice(0, i)
+          .some((t) => Math.abs(t.x - l.x) < 42 && Math.abs(t.y - l.y) < 18),
+    );
 
   const fg = lit ? 'rgba(255,255,255,' : 'rgba(29,29,31,';
   const dim = (s: Solid) => (highlight && s.part !== highlight ? 0.22 : 1);
@@ -261,42 +409,69 @@ export function AlsStage({
       aria-label="Turn the 3D view of your layout"
       aria-valuemin={0}
       aria-valuemax={359}
-      aria-valuenow={Math.round(((view.t % 360) + 360) % 360)}
-      aria-valuetext={`Turned ${Math.round(((view.t % 360) + 360) % 360)} degrees`}
+      aria-valuenow={yaw}
+      aria-valuetext={`Turned ${yaw} degrees`}
       onPointerDown={(e) => {
-        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-        drag.current = {x: e.clientX, y: e.clientY};
+        if (!e.isPrimary || e.button !== 0) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = {id: e.pointerId, x: e.clientX, y: e.clientY};
       }}
       onPointerMove={(e) => {
-        if (!drag.current) return;
-        turn((e.clientX - drag.current.x) * 0.32, -(e.clientY - drag.current.y) * 0.18);
-        drag.current = {x: e.clientX, y: e.clientY};
+        if (drag.current?.id !== e.pointerId) return;
+        turn(
+          (e.clientX - drag.current.x) * 0.32,
+          -(e.clientY - drag.current.y) * 0.18,
+        );
+        drag.current = {id: e.pointerId, x: e.clientX, y: e.clientY};
       }}
-      onPointerUp={() => (drag.current = null)}
+      onLostPointerCapture={() => (drag.current = null)}
       onPointerCancel={() => (drag.current = null)}
       onDoubleClick={() => {
         target.current = VIEW;
-        kick();
+        setView(VIEW);
       }}
       onKeyDown={(e) => {
-        const k = {ArrowLeft: [-15, 0], ArrowRight: [15, 0], ArrowUp: [0, 6], ArrowDown: [0, -6]}[e.key];
+        const k = {
+          ArrowLeft: [-15, 0],
+          ArrowRight: [15, 0],
+          ArrowUp: [0, 6],
+          ArrowDown: [0, -6],
+        }[e.key];
         if (!k) return;
         e.preventDefault();
-        turn(k[0], k[1]);
+        turn(k[0], k[1], true);
       }}
       // Horizontal drags turn it; vertical swipes still scroll the page on phones.
       style={{touchAction: 'pan-y'}}
     >
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className={`als-stage block h-full w-full select-none ${intro ? 'als-intro' : ''}`} aria-hidden>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        width={W}
+        height={H}
+        className="als-model block h-full w-full select-none"
+        aria-hidden
+      >
         <defs>
-          <radialGradient id="als-fade" cx={ceilC.x} cy={ceilC.y} r={Math.max(W, H) * 0.55} gradientUnits="userSpaceOnUse">
+          <radialGradient
+            id="als-fade"
+            cx={ceilC.x}
+            cy={ceilC.y}
+            r={Math.max(W, H) * 0.55}
+            gradientUnits="userSpaceOnUse"
+          >
             <stop offset="0" stopColor="#fff" />
             <stop offset="1" stopColor="#000" />
           </radialGradient>
           <mask id="als-fade-mask">
             <rect width={W} height={H} fill="url(#als-fade)" />
           </mask>
-          <radialGradient id="als-wash" cx={ceilC.x} cy={pr([cx, cy, 0]).y} r={R * scale * 1.5} gradientUnits="userSpaceOnUse">
+          <radialGradient
+            id="als-wash"
+            cx={ceilC.x}
+            cy={pr([cx, cy, 0]).y}
+            r={R * scale * 1.5}
+            gradientUnits="userSpaceOnUse"
+          >
             <stop offset="0" stopColor={bloom} stopOpacity="0.16" />
             <stop offset="1" stopColor={bloom} stopOpacity="0" />
           </radialGradient>
@@ -317,20 +492,54 @@ export function AlsStage({
         </defs>
 
         {/* ceiling */}
-        <g mask="url(#als-fade-mask)" stroke={`${fg}${lit ? 0.07 : 0.09})`} strokeWidth="1">
-          {grid.map(([a, b], i) => {
+        <g
+          mask="url(#als-fade-mask)"
+          stroke={`${fg}${lit ? 0.07 : 0.09})`}
+          strokeWidth="1"
+        >
+          {grid.map(([a, b]) => {
             const p = pr(a);
             const q = pr(b);
-            return <line key={i} x1={p.x.toFixed(1)} y1={p.y.toFixed(1)} x2={q.x.toFixed(1)} y2={q.y.toFixed(1)} />;
+            return (
+              <line
+                key={a.join() + ':' + b.join()}
+                x1={p.x.toFixed(1)}
+                y1={p.y.toFixed(1)}
+                x2={q.x.toFixed(1)}
+                y2={q.y.toFixed(1)}
+              />
+            );
           })}
         </g>
-        {lit && <rect className="als-glow" width={W} height={H} fill="url(#als-wash)" style={{opacity: Math.max(down, upl), transition: 'opacity 300ms ease'}} />}
+        {lit && (
+          <rect
+            className="als-glow"
+            width={W}
+            height={H}
+            fill="url(#als-wash)"
+            style={{opacity: Math.max(down, upl)}}
+          />
+        )}
 
         {/* uplight: the ceiling over each section */}
         {lit && (
-          <g key={`u${shapeKey}`} className="als-glow als-swap" style={{mixBlendMode: 'screen', opacity: upl, transition: 'opacity 300ms ease'}}>
+          <g
+            key={`u${shapeKey}`}
+            className="als-glow als-swap"
+            style={{mixBlendMode: 'screen', opacity: upl}}
+          >
             <g filter="url(#als-b3)" opacity="0.6">
-              {solids.map((s) => s.wash && <polygon key={s.key} points={poly(s.wash)} fill="url(#als-up)" style={{opacity: dim(s)}} />)}
+              {solids.map(
+                (s) =>
+                  s.wash && (
+                    <polygon
+                      key={s.key}
+                      points={poly(s.wash)}
+                      fill="url(#als-up)"
+                      style={{opacity: dim(s)}}
+                    />
+                  ),
+              )}
             </g>
           </g>
         )}
@@ -338,14 +547,29 @@ export function AlsStage({
         <g key={shapeKey} className="als-swap">
           {/* cables + canopies */}
           {solids.flatMap((s) =>
-            (s.cables ?? []).map((c, i) => {
+            (s.cables ?? []).map((c) => {
               const a = pr(c);
               const b = pr([c[0], c[1], H_PROF + DROP]);
               const r = 0.13 * scale * b.s;
               return (
-                <g key={`${s.key}c${i}`} style={{opacity: dim(s), transition: 'opacity 200ms ease'}}>
-                  <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={`${fg}${lit ? 0.38 : 0.45})`} strokeWidth="1" />
-                  <ellipse cx={b.x} cy={b.y} rx={r} ry={r * Math.abs(sp)} fill={paint.fill} stroke={`${fg}0.25)`} strokeWidth="0.75" />
+                <g key={`${s.key}c${c.join()}`} style={{opacity: dim(s)}}>
+                  <line
+                    x1={a.x}
+                    y1={a.y}
+                    x2={b.x}
+                    y2={b.y}
+                    stroke={`${fg}${lit ? 0.38 : 0.45})`}
+                    strokeWidth="1"
+                  />
+                  <ellipse
+                    cx={b.x}
+                    cy={b.y}
+                    rx={r}
+                    ry={r * Math.abs(sp)}
+                    fill={paint.fill}
+                    stroke={`${fg}0.25)`}
+                    strokeWidth="0.75"
+                  />
                 </g>
               );
             }),
@@ -355,24 +579,45 @@ export function AlsStage({
           {sorted.map((s) => {
             const hl = highlight === s.part;
             return (
-              <g key={s.key} style={{opacity: dim(s), transition: 'opacity 200ms ease'}}>
+              <g key={s.key} style={{opacity: dim(s)}}>
                 {s.faces
                   .filter((f) => facing(f.n) > 0)
-                  .map((f, i) => (
+                  .map((f) => (
                     <polygon
-                      key={i}
+                      key={f.n.join()}
                       points={poly(f.pts)}
                       style={{
-                        fill: hl && !s.diffuser ? '#3e6ae1' : f.bottom ? paint.bottom : keyLit(f.n) ? paint.key : Math.abs(f.n[0]) ? paint.end : paint.fill,
-                        transition: 'fill 320ms ease',
+                        fill:
+                          hl && !s.diffuser
+                            ? '#3e6ae1'
+                            : f.bottom
+                              ? paint.bottom
+                              : keyLit(f.n)
+                                ? paint.key
+                                : Math.abs(f.n[0])
+                                  ? paint.end
+                                  : paint.fill,
                       }}
                     />
                   ))}
-                {s.diffuser && <polygon points={poly(s.diffuser)} fill={paint.off} />}
-                {s.diffuser && lit && (
-                  <polygon className="als-core" points={poly(s.diffuser)} style={{fill: core, opacity: down, transition: 'fill 420ms ease, opacity 300ms ease'}} />
+                {s.diffuser && (
+                  <polygon points={poly(s.diffuser)} fill={paint.off} />
                 )}
-                {hl && <polygon points={poly(s.faces[0].pts)} fill="none" stroke="#6b8cff" strokeWidth="2" />}
+                {s.diffuser && lit && (
+                  <polygon
+                    className="als-core"
+                    points={poly(s.diffuser)}
+                    style={{fill: core, opacity: down}}
+                  />
+                )}
+                {hl && (
+                  <polygon
+                    points={poly(s.faces[0].pts)}
+                    fill="none"
+                    stroke="#6b8cff"
+                    strokeWidth="2"
+                  />
+                )}
               </g>
             );
           })}
@@ -380,18 +625,46 @@ export function AlsStage({
 
         {/* bloom: blurred copies of the lit diffusers */}
         {lit && (
-          <g key={`b${shapeKey}`} className="als-glow als-swap" style={{mixBlendMode: 'screen', opacity: down, transition: 'opacity 300ms ease'}}>
+          <g
+            key={`b${shapeKey}`}
+            className="als-glow als-swap"
+            style={{mixBlendMode: 'screen', opacity: down}}
+          >
             <g filter="url(#als-b2)" opacity="0.55">
-              {solids.map((s) => s.diffuser && <polygon key={s.key} points={poly(s.diffuser)} style={{fill: bloom, transition: 'fill 420ms ease', opacity: dim(s)}} />)}
+              {solids.map(
+                (s) =>
+                  s.diffuser && (
+                    <polygon
+                      key={s.key}
+                      points={poly(s.diffuser)}
+                      style={{fill: bloom, opacity: dim(s)}}
+                    />
+                  ),
+              )}
             </g>
             <g filter="url(#als-b1)" opacity="0.85">
-              {solids.map((s) => s.diffuser && <polygon key={s.key} points={poly(s.diffuser)} style={{fill: core, transition: 'fill 420ms ease', opacity: dim(s)}} />)}
+              {solids.map(
+                (s) =>
+                  s.diffuser && (
+                    <polygon
+                      key={s.key}
+                      points={poly(s.diffuser)}
+                      style={{fill: core, opacity: dim(s)}}
+                    />
+                  ),
+              )}
             </g>
           </g>
         )}
 
         {/* lengths */}
-        <g className="tnum" fontSize="13" textAnchor="middle" fill={`${fg}${lit ? 0.62 : 0.7})`} style={{fontFeatureSettings: '"tnum"'}}>
+        <g
+          className="tnum"
+          fontSize="13"
+          textAnchor="middle"
+          fill={`${fg}0.8)`}
+          style={{fontFeatureSettings: '"tnum"'}}
+        >
           {labels.map((l) => (
             <text key={l.key} x={l.x} y={l.y + 4}>
               {l.text}
@@ -400,7 +673,7 @@ export function AlsStage({
         </g>
       </svg>
       <p
-        className={`pointer-events-none absolute bottom-[64px] left-1/2 lg:bottom-[132px] -translate-x-1/2 text-[12px] tracking-wide transition-opacity duration-500 ${lit ? 'text-white/55' : 'text-ink-subtle'} ${touched ? 'opacity-0' : 'opacity-100'}`}
+        className={`pointer-events-none absolute type-fine bottom-7 left-6 hidden lg:block motion-safe:transition-opacity motion-safe:duration-200 ${lit ? 'text-white/75' : 'text-ink-subtle'} ${touched ? 'opacity-0' : 'opacity-100'}`}
       >
         Drag to turn
       </p>

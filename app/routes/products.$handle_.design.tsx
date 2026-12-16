@@ -2,10 +2,22 @@ import {useLoaderData} from 'react-router';
 import type {Route} from './+types/products.$handle_.design';
 import {seo} from '~/lib/seo';
 import {COMPANY_NAME} from '~/lib/site';
-import {ALS_HANDLE, BUILDERS, DEFAULT_CCT, DEFAULT_FINISH, SHAPES, TIERS, clampSide, frameIndex} from '~/lib/als';
+import {
+  ALS_HANDLE,
+  BUILDERS,
+  DEFAULT_CCT,
+  DEFAULT_FINISH,
+  SHAPES,
+  clampSide,
+  frameIndex,
+} from '~/lib/als';
 import {parseTiers} from '~/lib/bulk';
 import {decode, encode} from '~/lib/als-grid';
-import {AlsDesign, type DesignInit, type Photo} from '~/components/als/AlsDesign';
+import {
+  AlsDesign,
+  type DesignInit,
+  type Photo,
+} from '~/components/als/AlsDesign';
 
 /**
  * /products/als-architectural-linear-system/design — the ALS configurator
@@ -36,26 +48,25 @@ export async function loader({context, params, request}: Route.LoaderArgs) {
   const q = new URL(request.url).searchParams;
   const grid = q.get('shape') === 'custom' ? decode(q.get('c')) : null;
   const shape = SHAPES.find((s) => s.id === q.get('shape')) ?? SHAPES[0];
-  const pick = (v: string | null, ok: string[], d: string) => (v && ok.includes(v) ? v : d);
+  const pick = (v: string | null, ok: string[], d: string) =>
+    v && ok.includes(v) ? v : d;
   const b = BUILDERS[shape.id];
+  const size = q.get('size')?.match(/\d+(?:\.\d+)?/g);
   const initial: DesignInit = {
-    shape: grid ? 'custom' : shape.id,
+    shape: q.get('shape') === 'custom' ? 'custom' : shape.id,
     custom: grid ? encode(grid) : null,
-    dims: b.sides.map((s, i) => clampSide(Number(q.get(i ? 'b' : 'a')) || b.def[i], s)),
+    dims: b.sides.map((s, i) =>
+      clampSide(Number(size?.[i] ?? q.get(i ? 'b' : 'a')) || b.def[i], s),
+    ),
     finish: pick(q.get('finish'), ['Black', 'White'], DEFAULT_FINISH),
     cct: pick(q.get('cct'), ['3000K', '3500K', '4000K'], DEFAULT_CCT),
-    qty: Math.min(99, Math.max(1, Number(q.get('qty')) || 1)),
+    qty: Math.min(99, Math.max(1, Math.trunc(Number(q.get('qty'))) || 1)),
   };
-
-  // Live steps from custom.volume_tiers (the cart Function reads the same);
-  // until that is set, the preview ladder in app/lib/als.ts shows as a mock.
-  const live = parseTiers(data.als.tiers?.value);
 
   return {
     photos,
     initial,
-    tiers: live.length ? live : TIERS,
-    live: live.length > 0,
+    tiers: parseTiers(data.als.tiers?.value),
     parts: {
       sections: data.als.variants.nodes,
       connectors: {
@@ -69,8 +80,10 @@ export async function loader({context, params, request}: Route.LoaderArgs) {
 }
 
 export default function AlsDesignRoute() {
-  const {parts, photos, initial, tiers, live} = useLoaderData<typeof loader>();
-  return <AlsDesign parts={parts} photos={photos} initial={initial} tiers={tiers} live={live} path={`/products/${ALS_HANDLE}/design`} />;
+  const {parts, photos, initial, tiers} = useLoaderData<typeof loader>();
+  return (
+    <AlsDesign parts={parts} photos={photos} initial={initial} tiers={tiers} />
+  );
 }
 
 const ALS_DESIGN_QUERY = `#graphql
@@ -78,6 +91,7 @@ const ALS_DESIGN_QUERY = `#graphql
     id
     availableForSale
     price { amount currencyCode }
+    b2bPrices: metafield(namespace: "custom", key: "b2b_prices") { value }
     selectedOptions { name value }
   }
   query AlsDesign($country: CountryCode, $language: LanguageCode)

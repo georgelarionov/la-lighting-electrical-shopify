@@ -16,7 +16,7 @@ export const ALS_HANDLE = 'als-architectural-linear-system';
  * proof files have not arrived. Must be `false` on main unless the matching
  * claim in marketing/.../claims.csv is closed — that is a release gate.
  */
-export const SHOW_MOCKS = true;
+export const SHOW_MOCKS = false;
 
 export const SIZES = ['2 ft', '4 ft', '8 ft'] as const;
 export type Size = (typeof SIZES)[number];

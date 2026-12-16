@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {Link, useLoaderData, useSearchParams} from 'react-router';
-import {Image} from '@shopify/hydrogen';
+import {CatalogImage} from '~/components/catalog/CatalogImage';
 import {
   AlertCircle,
   ArrowRight,
@@ -8,7 +8,7 @@ import {
   Download,
   ImageUp,
   Loader2,
-  Lock,
+  ChevronDown,
   Moon,
   Sun,
   SunMoon,
@@ -21,11 +21,13 @@ import {
   type VisualizeResult,
 } from './api.visualize';
 import {useAside} from '~/components/Aside';
-import {Chip, Compare} from '~/components/Compare';
+import {Compare} from '~/components/Compare';
 import {SmsConsent} from '~/components/SmsConsent';
-import {Checkbox} from '~/components/ui/checkbox';
-import {Label} from '~/components/ui/label';
 import {seo} from '~/lib/seo';
+import {isListed} from '~/lib/catalog';
+import {ALS_HANDLE} from '~/lib/als';
+import {FTC_HANDLE} from '~/lib/ftc';
+import {LISTING_FRAGMENT} from '~/lib/fragments';
 import {COMPANY_NAME, CONTACT} from '~/lib/site';
 import {cn} from '~/lib/utils';
 import demoBefore from '~/assets/ftc/sim-room.jpg?url';
@@ -47,9 +49,13 @@ export async function loader({context}: Route.LoaderArgs) {
     .query(VISUALIZER_PRODUCTS_QUERY, {cache: context.storefront.CacheShort()})
     .catch(() => null);
   // Fixtures only: connectors and kits have nothing to show in a room.
-  const products = (data?.products.nodes ?? []).filter(
-    (p) => p.featuredImage && p.productType !== 'Lighting Accessories',
-  );
+  const rank = (handle: string) =>
+    handle === ALS_HANDLE ? 0 : handle === FTC_HANDLE ? 1 : 2;
+  const products = (data?.products.nodes ?? [])
+    .filter(isListed)
+    .filter((p) => p.productType !== 'Lighting Accessories')
+    .sort((a, b) => rank(a.handle) - rank(b.handle))
+    .map(({handle, title, featuredImage}) => ({handle, title, featuredImage}));
   const viz = context.session.get('viz') as
     | {lead?: Lead; used?: number}
     | undefined;
@@ -75,16 +81,11 @@ type Job =
   | {s: 'failed'; message: string};
 type Result = {
   handle: string;
-  title: string;
   mode: Mode;
   day?: string;
   night?: string;
 };
 type FieldErrors = Extract<VisualizeResult, {ok: false}>['errors'];
-
-/** Typical seconds: first render from the photo, then night from the day render. */
-const FIRST_SECONDS = 75;
-const NIGHT_SECONDS = 65;
 
 const SAMPLES = [
   {src: sampleOffice, label: 'Office'},
@@ -130,37 +131,88 @@ export default function Visualizer() {
   const stageRef = useRef<HTMLDivElement>(null);
   const run = useRef(0); // bumps on every new photo/render so stale polls stop
 
-  async function pick(file?: File) {
-    if (!file) return;
-    run.current++;
+  const [step, setStep] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const {open} = useAside();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const checking = check.s === 'checking';
+  const busy = sending || job.s === 'running' || checking;
+  const available = Boolean(product && left > 0);
+  const canUpload = available && !busy;
+  const matching = result?.handle === handle && result?.mode === mode;
+  const shown = step === 3 && matching ? result[view] : null;
+  const ratio = photo ? photo.w / photo.h : 1.5;
+  const modeLabel = MODES.find((m) => m.id === mode)?.label;
+  const steps = ['Photo', 'Fixture', 'Lighting', 'Preview'];
+
+  useReleaseUrl(photo?.url);
+  useReleaseUrl(result?.day);
+  useReleaseUrl(result?.night);
+  useEffect(
+    () => () => {
+      run.current++;
+    },
+    [],
+  );
+
+  function goTo(index: number) {
+    setStep(index);
+    setJob({s: 'idle'});
+    requestAnimationFrame(() => {
+      heading.current?.focus({preventScroll: true});
+      if (window.matchMedia('(max-width: 1023px)').matches) {
+        stageRef.current?.scrollIntoView({block: 'start'});
+      }
+    });
+  }
+
+  async function pick(file: File | string | undefined) {
+    if (!file || !canUpload) return;
+    const id = ++run.current;
+    setStep(0);
     setJob({s: 'idle'});
     setResult(null);
     setCheck({s: 'checking'});
-    const prepared = await prepare(file).catch(() => null);
-    if (!prepared) {
+    let prepared: Photo;
+    try {
+      const source =
+        typeof file === 'string'
+          ? await (
+              await fetch(file, {signal: AbortSignal.timeout(15000)})
+            ).blob()
+          : file;
+      prepared = await prepare(source);
+    } catch {
+      if (id !== run.current) return;
       setPhoto(null);
       setCheck({
         s: 'bad',
-        message: 'We can’t open that file. Upload a JPG or PNG photo.',
+        message:
+          typeof file === 'string'
+            ? 'The sample didn’t load. Try again or upload your own photo.'
+            : 'We couldn’t open that file. Try a JPG or PNG photo.',
       });
+      return;
+    }
+    if (id !== run.current) {
+      URL.revokeObjectURL(prepared.url);
       return;
     }
     setPhoto(prepared);
     const res = await post({intent: 'check', ...photoFields(prepared)});
-    if (res && 'ok' in res && res.ok)
+    if (id !== run.current) return;
+    if (res && 'ok' in res && res.ok) {
       setCheck({s: 'ok', space: res.space ?? ''});
-    else setCheck({s: 'bad', message: messageOf(res)});
-  }
-
-  async function pickSample(src: string) {
-    const blob = await fetch(src)
-      .then((r) => r.blob())
-      .catch(() => null);
-    if (blob) void pick(new File([blob], 'sample.jpg', {type: 'image/jpeg'}));
+      goTo(1);
+    } else {
+      setCheck({s: 'bad', message: messageOf(res)});
+    }
   }
 
   async function generate() {
-    if (!photo || !product || check.s !== 'ok') return;
+    if (!photo || !product || check.s !== 'ok' || busy || !available) return;
+    const id = ++run.current;
+    setJob({s: 'idle'});
     setSending(true);
     setErrors({});
     const res = await post({
@@ -176,34 +228,48 @@ export default function Visualizer() {
             smsConsent: sms ? 'yes' : '',
           }),
     });
+    if (run.current !== id) return;
     setSending(false);
     if (!res || !('ok' in res) || !res.ok) {
       const fieldErrors = res && 'errors' in res ? res.errors : undefined;
-      if (fieldErrors) setErrors(fieldErrors);
-      else setJob({s: 'failed', message: messageOf(res)});
+      if (fieldErrors) {
+        setErrors(fieldErrors);
+        requestAnimationFrame(() =>
+          document
+            .getElementById('viz-' + Object.keys(fieldErrors)[0])
+            ?.focus(),
+        );
+      } else setJob({s: 'failed', message: messageOf(res)});
       return;
     }
     if (!lead) setLead(form);
-    const id = ++run.current;
     const first: Variant = mode === 'night' ? 'night' : 'day';
-    let current: Result = {handle: product.handle, title: product.title, mode};
+    let current: Result = {handle: product.handle, mode};
     setResult(null);
     setView(first);
     setJob({s: 'running', since: Date.now(), variant: first});
     // Desktop keeps the stage pinned in view; on phones bring it back up.
     if (window.matchMedia('(max-width: 1023px)').matches) {
-      stageRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'});
+      stageRef.current?.scrollIntoView({block: 'start'});
     }
     const started = Date.now();
+    let failedPolls = 0;
     while (run.current === id && Date.now() - started < 8 * 60_000) {
       await new Promise((r) => setTimeout(r, 3000));
       if (run.current !== id) return;
       const p = await post({intent: 'poll'});
       if (run.current !== id) return;
-      if (p && 'status' in p && p.status === 'pending') continue;
+      // Polling reads the existing job. A retry must never send the lead twice.
+      if (!p && ++failedPolls < 3) continue;
+      if (p && 'status' in p && p.status === 'pending') {
+        failedPolls = 0;
+        continue;
+      }
       if (p && 'status' in p && p.status === 'partial') {
+        failedPolls = 0;
         current = {...current, day: toObjectUrl(p.image)};
         setResult(current);
+        setLeft((n) => Math.max(0, n - 1));
         setView('day');
         setJob({s: 'running', since: Date.now(), variant: 'night'});
         continue;
@@ -223,743 +289,656 @@ export default function Visualizer() {
       setJob({s: 'failed', message: 'That took too long. Try again.'});
   }
 
-  const running = job.s === 'running';
-  const shown = result
-    ? (result[view] ?? result.day ?? result.night)
-    : undefined;
-  const ratio = photo ? photo.w / photo.h : 1.5;
-  // No "render again": the button comes back only when the choice changed.
-  const changed = !result || result.handle !== handle || result.mode !== mode;
-  const showCta = left > 0 && (running || sending || changed);
-  const canGenerate = Boolean(
-    photo && product && check.s === 'ok' && !running && !sending,
-  );
-  const spaceName =
-    check.s === 'ok' && check.space ? `your ${check.space}` : 'your space';
+  const title = [
+    'Start with a photo',
+    'Choose a fixture',
+    'Day or night?',
+    shown
+      ? 'Your AI preview'
+      : job.s === 'running'
+        ? 'Creating your preview'
+        : 'Get your free preview',
+  ][step];
+
+  function quote() {
+    if (!product) return;
+    open('quote', {
+      productTitle: product.title,
+      quantity: 1,
+      path: '/products/' + product.handle,
+      kind: 'pricing',
+      contact: lead ?? undefined,
+    });
+  }
 
   return (
-    <div className="grid w-full grid-cols-1 bg-canvas text-ink lg:grid-cols-[minmax(0,1.3fr)_minmax(440px,0.7fr)] lg:grid-rows-[auto_1fr]">
-      <header className="px-5 pb-7 pt-9 sm:px-8 lg:col-start-2 lg:row-start-1 lg:px-12 lg:pb-0 lg:pt-12">
-        <p className="type-eyebrow text-ink-subtle">Room visualizer</p>
-        <h1 className="type-display mt-3 text-balance">
-          See it in your space.
-        </h1>
-        <p className="type-body mt-3 text-pretty text-ink-muted">
-          Upload a photo of your room, pick a fixture, and see it installed and
-          switched on — by day, by night, or both.
+    <div
+      data-visualizer
+      className="container-page grid grid-cols-1 items-start gap-y-4 pb-12 pt-6 sm:pt-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(24rem,1fr)] lg:gap-x-12 lg:gap-y-9 lg:pb-20 xl:gap-x-20"
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (canUpload && e.dataTransfer.types.includes('Files'))
+          setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+          setDragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        void pick(e.dataTransfer.files[0]);
+      }}
+    >
+      <header className="space-y-2 lg:col-span-2">
+        <h1 className="type-display">Room visualizer</h1>
+        <p className="type-body text-ink-muted">
+          Preview lighting by day or at night.
         </p>
       </header>
-
-      {/* Stage: the example, then their photo, then their room with the lights on.
-          Sticky on desktop so the picture never leaves the screen while they fill the steps. */}
-      <section
-        className="bg-onyx text-white lg:col-start-1 lg:row-span-2 lg:row-start-1"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          void pick(e.dataTransfer.files[0]);
-        }}
+      <div
+        ref={stageRef}
+        className="min-w-0 max-md:-scroll-mt-14 lg:sticky lg:top-22"
       >
-        <div className="flex flex-col items-center justify-center px-4 py-5 sm:px-8 sm:py-8 lg:sticky lg:top-16 lg:h-[calc(100svh-6.5rem)] lg:px-10">
-          <div ref={stageRef} className="w-full scroll-mt-20">
-            <div
-              className="relative mx-auto overflow-hidden rounded-[4px] bg-black/40 ring-1 ring-white/10"
-              style={{
-                aspectRatio: `${ratio}`,
-                // Fit both ways: full column width, but never taller than the viewport allows.
-                width: `min(100%, calc((100svh - 11.5rem) * ${ratio}))`,
-              }}
-            >
-              {photo && result && shown ? (
-                <>
-                  <Compare
-                    before={photo.url}
-                    after={shown}
-                    afterLabel={
-                      result.mode === 'both'
-                        ? `After · ${view === 'night' && result.night ? 'night' : 'day'}`
-                        : 'After'
-                    }
-                    alt={`${result.title} visualized in ${spaceName}`}
-                  />
-                  <Chip className="bottom-3 left-3">AI preview</Chip>
-                  {result.mode === 'both' ? (
-                    <VariantToggle
-                      result={result}
-                      view={view}
-                      onView={setView}
-                      nightSince={
-                        job.s === 'running' && job.variant === 'night'
-                          ? job.since
-                          : null
-                      }
-                    />
-                  ) : null}
-                </>
-              ) : photo ? (
-                <>
-                  <img
-                    src={photo.url}
-                    alt="Your space"
-                    className={cn(
-                      'absolute inset-0 h-full w-full object-cover transition-[filter] duration-700',
-                      (running || check.s === 'checking') &&
-                        'brightness-[0.45]',
-                      check.s === 'bad' && 'brightness-[0.3] grayscale',
-                    )}
-                  />
-                  {check.s === 'checking' ? (
-                    <Overlay>
-                      <Loader2 className="size-5 animate-spin" />
-                      <p className="type-body-strong mt-3">
-                        Checking your photo…
-                      </p>
-                    </Overlay>
-                  ) : check.s === 'bad' ? (
-                    <Overlay>
-                      <AlertCircle className="size-6 text-white" />
-                      <p className="type-body-strong mt-3 max-w-sm text-balance">
-                        {check.message}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => fileRef.current?.click()}
-                        className="press mt-5 inline-flex h-11 items-center gap-2 rounded-sm bg-white px-5 text-[14px] font-medium text-ink"
-                      >
-                        <ImageUp className="size-4" /> Choose another photo
-                      </button>
-                    </Overlay>
-                  ) : job.s === 'running' ? (
-                    <RenderLoader
-                      key={job.since}
-                      since={job.since}
-                      mode={mode}
-                      title={product?.title ?? 'fixture'}
-                    />
-                  ) : null}
-                </>
-              ) : (
-                <>
-                  <Compare
-                    before={demoBefore}
-                    after={demoAfter}
-                    afterLabel="After"
-                    alt="Example: a linear pendant visualized over a conference table"
-                  />
-                  <div className="glass-dark absolute inset-x-3 bottom-3 flex items-center justify-between gap-3 rounded-[4px] p-3 sm:inset-x-4 sm:bottom-4 sm:p-4">
-                    <p className="type-caption hidden text-white/80 sm:block">
-                      Example render. Drop your room photo here, or
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => fileRef.current?.click()}
-                      className="press inline-flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-primary px-5 text-[14px] font-medium text-primary-foreground hover:bg-primary/90 sm:w-auto"
-                    >
-                      <ImageUp className="size-4" /> Upload a photo
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-          <p className="type-fine mt-3 text-center text-white/45">
-            AI visualization for illustration. Your designer confirms layout,
-            spacing and light levels.
-          </p>
-        </div>
-      </section>
-
-      {/* Steps */}
-      <section className="px-5 pb-12 pt-8 sm:px-8 lg:col-start-2 lg:row-start-2 lg:px-12 lg:pt-10">
-        <div className="flex flex-col gap-10">
-          <Step n={1} title="Upload your room" done={check.s === 'ok'}>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={(e) => {
-                void pick(e.target.files?.[0]);
-                e.target.value = '';
-              }}
+        <div
+          className={cn(
+            'media-frame mx-auto max-w-full bg-tile',
+            step > 0 &&
+              !shown &&
+              !busy &&
+              'max-lg:[--room-height:clamp(10rem,100svh-40rem,20rem)]',
+          )}
+          style={{
+            aspectRatio: ratio,
+            width:
+              'min(100%, calc(var(--room-height,max(18rem, 100svh - 17rem)) * ' +
+              ratio +
+              '))',
+          }}
+        >
+          {photo ? (
+            shown ? (
+              <Compare
+                before={photo.url}
+                after={shown}
+                afterLabel="AI preview"
+                hint
+                alt={
+                  product?.title +
+                  ' in your ' +
+                  ((check.s === 'ok' && check.space) || 'room')
+                }
+              />
+            ) : (
+              <img
+                src={photo.url}
+                alt="Selected room"
+                width={photo.w}
+                height={photo.h}
+                className="size-full object-contain motion-safe:animate-enter"
+              />
+            )
+          ) : (
+            <Compare
+              before={demoBefore}
+              after={demoAfter}
+              afterLabel="AI preview"
+              hint
+              loading="eager"
+              alt="Example of a linear pendant over a conference table"
             />
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                disabled={check.s === 'checking' || running}
-                className="press inline-flex h-11 items-center gap-2 rounded-sm border border-hairline px-4 text-[14px] font-medium hover:border-ink/40 disabled:opacity-50"
-              >
-                <ImageUp className="size-4" />{' '}
-                {photo ? 'Replace photo' : 'Choose a photo'}
-              </button>
-              <p className="type-caption text-ink-muted" aria-live="polite">
-                {check.s === 'checking' ? (
-                  'Checking your photo…'
-                ) : check.s === 'ok' ? (
-                  <span className="inline-flex items-center gap-1.5 text-ink">
-                    <Check className="size-4 text-primary" /> Looks good
-                    {check.space ? ` — ${check.space}` : ''}.
-                  </span>
-                ) : check.s === 'bad' ? (
-                  <span className="text-destructive">{check.message}</span>
-                ) : null}
-              </p>
+          )}
+          {dragging && (
+            <div className="pointer-events-none absolute inset-0 grid place-items-center bg-ink/75 text-white type-tagline">
+              Drop your room photo here
             </div>
+          )}
+        </div>
+        {!photo && !lead && product && (
+          <p className="mt-3 type-caption text-ink-muted">
+            Enter your name, email and phone at the last step for {max} free
+            previews.
+          </p>
+        )}
+        {photo && !shown && check.s === 'ok' && (
+          <div className="type-caption hidden lg:flex items-center justify-between gap-4 text-ink-muted">
+            <span className="inline-flex items-center gap-2">
+              <Check size={16} aria-hidden />
+              Photo checked
+            </span>
+            {step > 0 && canUpload && (
+              <button
+                className="link-line"
+                type="button"
+                onClick={() => goTo(0)}
+              >
+                Change photo
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
-            <div className="mt-5 rounded-[4px] border border-hairline p-4">
-              <p className="type-caption-strong text-ink">
-                What makes a good photo
-              </p>
-              <ul className="type-caption mt-2 grid gap-1 text-ink-muted sm:grid-cols-2">
-                {[
-                  'Wide shot from a corner',
-                  'The whole ceiling in frame',
-                  'Daylight, horizontal photo',
-                  'No people up close',
-                ].map((tip) => (
-                  <li key={tip} className="flex items-center gap-2">
-                    <Check className="size-3.5 shrink-0 text-primary" />
-                    {tip}
-                  </li>
-                ))}
-              </ul>
-              <p className="type-caption mt-4 text-ink-muted">
-                Like these — no photo handy? Tap one to try it:
-              </p>
-              <div className="mt-2 grid grid-cols-3 gap-2.5">
-                {SAMPLES.map((s) => (
+      <section
+        aria-label="Create a room preview"
+        className="min-w-0 wrap-anywhere"
+      >
+        <ol
+          aria-label="Preview steps"
+          className="grid grid-cols-4 gap-2 type-fine tabular-nums"
+        >
+          {steps.map((label, index) => {
+            const done = index < step;
+            return (
+              <li
+                key={label}
+                aria-current={index === step ? 'step' : undefined}
+                className={cn(
+                  'border-b-2',
+                  index <= step
+                    ? 'border-ink text-ink'
+                    : 'border-hairline text-ink-subtle',
+                  index === step && 'font-medium',
+                )}
+              >
+                {done && !busy && available ? (
                   <button
-                    key={s.label}
-                    type="button"
-                    disabled={check.s === 'checking' || running}
-                    onClick={() => void pickSample(s.src)}
-                    className="press group overflow-hidden rounded-[4px] border border-hairline text-left hover:border-ink/40 disabled:opacity-50"
+                    className="press inline-flex min-h-11 items-center gap-1 hover:underline underline-offset-4"
+                    onClick={() => goTo(index)}
                   >
-                    <img
-                      src={s.src}
-                      alt={`Sample photo: ${s.label.toLowerCase()}`}
-                      loading="lazy"
-                      className="aspect-[3/2] w-full object-cover"
+                    <Check size={14} aria-hidden />
+                    {label}
+                  </button>
+                ) : (
+                  <span className="flex min-h-11 items-center gap-1.5">
+                    {index + 1} {label}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+
+        <div
+          key={step}
+          className={cn('mt-4 sm:mt-7', photo && 'motion-safe:animate-enter')}
+        >
+          <h2
+            ref={heading}
+            tabIndex={-1}
+            className="type-tagline mb-2 sm:mb-3 outline-none"
+            aria-live="polite"
+          >
+            {!product
+              ? 'Fixtures unavailable'
+              : left <= 0 && !shown
+                ? 'All previews used'
+                : title}
+          </h2>
+          {!product ? (
+            <div className="space-y-5">
+              <p className="type-body text-ink-muted" role="alert">
+                We couldn’t load the fixtures. Try again in a moment.
+              </p>
+              <a href="/visualizer" className="button-secondary">
+                Reload fixtures
+              </a>
+            </div>
+          ) : left <= 0 && !shown ? (
+            <div className="space-y-5">
+              <p className="type-body text-ink-muted">
+                You’ve used all {max} free previews. Need help choosing
+                fixtures?
+              </p>
+              <Link to="/collections" className="button-secondary">
+                Browse lighting
+              </Link>
+              <a href={CONTACT.phoneHref} className="link-line ml-5">
+                {CONTACT.phoneDisplay}
+              </a>
+            </div>
+          ) : step === 0 ? (
+            <>
+              <p className="type-body text-ink-muted">
+                Shoot from a corner in daylight. Include the ceiling and keep
+                faces out of frame.
+              </p>
+              <input
+                type="file"
+                ref={fileRef}
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  void pick(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+              <button
+                className={cn(
+                  'w-full mt-5',
+                  check.s === 'ok' ? 'button-secondary' : 'button-primary',
+                )}
+                type="button"
+                disabled={!canUpload}
+                onClick={() => fileRef.current?.click()}
+              >
+                {checking ? (
+                  <>
+                    <Loader2
+                      className="size-4 motion-safe:animate-spin"
+                      aria-hidden
                     />
-                    <span className="type-fine block px-2 py-1.5 font-medium text-ink">
-                      {s.label}
+                    Checking photo…
+                  </>
+                ) : (
+                  <>
+                    <ImageUp size={18} aria-hidden />{' '}
+                    {photo ? 'Replace photo' : 'Upload a photo'}
+                  </>
+                )}
+              </button>
+              <p
+                role="status"
+                className="type-fine text-center mt-2 text-ink-subtle"
+              >
+                {checking ? (
+                  'Checking that the room is visible.'
+                ) : (
+                  <>
+                    <span className="hidden lg:inline">
+                      Or drop a photo here.{' '}
+                    </span>
+                    JPG or PNG, up to 8 MB.
+                  </>
+                )}
+              </p>
+              {check.s === 'bad' && <ErrorMessage message={check.message} />}
+              {check.s === 'ok' && (
+                <button
+                  className="button-primary mt-4 w-full"
+                  onClick={() => goTo(1)}
+                >
+                  Keep this photo <ArrowRight size={16} aria-hidden />
+                </button>
+              )}
+
+              <h3 className="type-caption-strong mt-5 mb-3 sm:mt-9">
+                Try a sample room
+              </h3>
+              <div className="grid grid-cols-3 gap-3">
+                {SAMPLES.map(({src, label}) => (
+                  <button
+                    key={label}
+                    type="button"
+                    disabled={!canUpload}
+                    className="group press text-left disabled:opacity-50"
+                    onClick={() => void pick(src)}
+                  >
+                    <span className="media-frame block aspect-[3/2] bg-tile">
+                      <img
+                        alt=""
+                        width={1536}
+                        height={1024}
+                        src={src}
+                        className="size-full object-contain motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:group-hover:scale-[1.025]"
+                      />
+                    </span>
+                    <span className="type-fine block pt-2 text-ink-muted group-hover:text-ink group-hover:underline underline-offset-4">
+                      {label}
                     </span>
                   </button>
                 ))}
               </div>
-            </div>
-          </Step>
-
-          <Step n={2} title="Choose a fixture" done={Boolean(product && photo)}>
-            <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-3">
-              {products.map((p) => (
+            </>
+          ) : step === 1 ? (
+            <div
+              role="group"
+              aria-label="Fixture"
+              className="grid grid-cols-2 gap-2 sm:gap-3 sm:grid-cols-3"
+            >
+              {products.map((item) => (
                 <button
-                  key={p.handle}
+                  key={item.handle}
                   type="button"
-                  onClick={() => setHandle(p.handle)}
-                  aria-pressed={p.handle === handle}
-                  className={cn(
-                    'press flex flex-col overflow-hidden rounded-[4px] border text-left',
-                    p.handle === handle
-                      ? 'border-ink ring-2 ring-ink'
-                      : 'border-hairline hover:border-ink/40',
-                  )}
+                  aria-pressed={item.handle === handle}
+                  className="group press relative flex flex-col gap-1.5 rounded-md text-left type-caption"
+                  onClick={() => setHandle(item.handle)}
                 >
-                  {p.featuredImage ? (
-                    <Image
-                      data={p.featuredImage}
-                      aspectRatio="4/3"
-                      sizes="180px"
-                      className="w-full bg-parchment object-cover"
-                    />
-                  ) : null}
-                  <span className="px-2 py-2">
-                    <span className="type-fine line-clamp-2 font-medium text-ink">
-                      {p.title}
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </Step>
-
-          <Step n={3} title="Day or night?" done={Boolean(result)}>
-            <div role="radiogroup" className="grid grid-cols-3 gap-2.5">
-              {MODES.map(({id, label, hint, Icon}) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={mode === id}
-                  onClick={() => setMode(id)}
-                  className={cn(
-                    'press flex flex-col items-start gap-1 rounded-[4px] border px-3 py-3 text-left',
-                    mode === id
-                      ? 'border-ink ring-2 ring-ink'
-                      : 'border-hairline hover:border-ink/40',
-                  )}
-                >
-                  <Icon className="size-4 text-ink" />
-                  <span className="type-caption-strong text-ink">{label}</span>
-                  <span className="type-fine text-ink-muted">{hint}</span>
-                </button>
-              ))}
-            </div>
-            <p className="type-fine mt-2.5 text-ink-subtle">
-              Day + night renders the room twice — day first, then the same shot
-              after dark — so it takes about 2 minutes instead of 1.
-            </p>
-          </Step>
-
-          <Step
-            n={4}
-            title={lead ? 'Show it in your room' : 'Where should we send it?'}
-            done={Boolean(result && !running)}
-          >
-            {lead ? (
-              <p className="type-caption text-ink-muted">
-                Rendering for {lead.name}.{' '}
-                {left > 0 ? `${left} of ${max} free renders left.` : null}
-              </p>
-            ) : (
-              <div className="flex flex-col gap-3">
-                <p className="type-caption text-ink-muted">
-                  Your render shows up here. A lighting designer may follow up
-                  with pricing — no spam.
-                </p>
-                <Field
-                  id="viz-name"
-                  label="Full name"
-                  autoComplete="name"
-                  placeholder="Jane Smith"
-                  value={form.name}
-                  error={errors?.name}
-                  onChange={(v) => setForm((f) => ({...f, name: v}))}
-                />
-                <Field
-                  id="viz-phone"
-                  label="Phone"
-                  type="tel"
-                  autoComplete="tel"
-                  placeholder={CONTACT.phoneDisplay}
-                  value={form.phone}
-                  error={errors?.phone}
-                  onChange={(v) => setForm((f) => ({...f, phone: v}))}
-                />
-                <Field
-                  id="viz-email"
-                  label="Email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="jane@company.com"
-                  value={form.email}
-                  error={errors?.email}
-                  onChange={(v) => setForm((f) => ({...f, email: v}))}
-                />
-                <div className="mt-1 flex items-start gap-3">
-                  <Checkbox
-                    id="viz-consent"
-                    className="mt-0.5"
-                    checked={consent}
-                    onCheckedChange={(v) => setConsent(v === true)}
-                  />
-                  <Label
-                    htmlFor="viz-consent"
-                    className="type-caption font-normal text-ink-muted"
+                  <span
+                    className={cn(
+                      'block media-frame w-full h-20 bg-tile [&_[data-cutout]]:p-1 sm:h-28 lg:h-24 xl:h-28 [&_img]:motion-safe:transition-transform [&_img]:motion-safe:duration-200 [&_img]:motion-safe:ease-out group-hover:[&_img]:motion-safe:scale-[1.035]',
+                      item.handle === handle
+                        ? 'outline-2 -outline-offset-2 outline-ink'
+                        : 'group-hover:outline-1 group-hover:-outline-offset-1 group-hover:outline-ink-muted',
+                    )}
                   >
-                    I agree to the{' '}
-                    <Link
-                      to="/privacy-policy"
-                      className="text-primary underline-offset-4 hover:underline"
-                    >
-                      Privacy Policy
-                    </Link>
-                    .
-                  </Label>
-                </div>
-                {errors?.consent ? (
-                  <p className="type-caption text-destructive">
-                    {errors.consent}
-                  </p>
-                ) : null}
-                <SmsConsent
-                  id="viz-sms"
-                  checked={sms}
-                  onCheckedChange={setSms}
-                />
+                    <CatalogImage
+                      handle={item.handle}
+                      image={item.featuredImage}
+                      alt=""
+                      sizes="160px"
+                      loading="eager"
+                    />
+                  </span>
+                  <span className="wrap-anywhere text-balance font-medium">
+                    {item.title}
+                  </span>
+                  {item.handle === handle && (
+                    <Check
+                      size={16}
+                      className="absolute right-2 top-2 motion-safe:animate-enter"
+                      aria-hidden
+                    />
+                  )}
+                </button>
+              ))}
+            </div>
+          ) : step === 2 ? (
+            <>
+              <p className="type-body mb-5 text-ink-muted">{product.title}</p>
+              <div role="group" aria-label="Lighting" className="grid gap-2">
+                {MODES.map(({id, label, hint, Icon}) => (
+                  <button
+                    type="button"
+                    key={id}
+                    aria-pressed={id === mode}
+                    className={cn(
+                      'press flex items-center gap-3 rounded-md border py-4 px-4 type-caption-strong',
+                      mode === id
+                        ? 'border-ink'
+                        : 'border-hairline hover:border-ink-subtle',
+                    )}
+                    onClick={() => setMode(id)}
+                  >
+                    <Icon size={20} strokeWidth={1.5} aria-hidden />
+                    {label}
+                    <span className="ml-auto type-fine text-ink-subtle font-normal">
+                      {hint}
+                    </span>
+                    <Check
+                      size={17}
+                      className={cn(
+                        'shrink-0 motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-out',
+                        mode !== id && 'opacity-0',
+                      )}
+                      aria-hidden
+                    />
+                  </button>
+                ))}
               </div>
-            )}
-
-            {job.s === 'failed' ? (
-              <p
-                className="type-caption mt-4 flex items-start gap-2 text-destructive"
-                role="alert"
-              >
-                <AlertCircle className="mt-0.5 size-4 shrink-0" /> {job.message}
+              <p className="type-caption mt-4 text-ink-muted">
+                Day + night counts as one preview. You’ll see the daytime view
+                first.
               </p>
-            ) : null}
-
-            {result && shown ? (
-              <ResultCard
-                result={result}
-                view={view}
-                url={shown}
-                spaceName={spaceName}
-                nightPending={job.s === 'running' && job.variant === 'night'}
-                lead={lead}
-              />
-            ) : null}
-
-            {showCta ? (
+            </>
+          ) : (
+            <>
+              <p className="type-caption mb-3 text-ink-muted">
+                {product.title} ·{' '}
+                {shown && !(result?.day && result.night)
+                  ? view === 'day'
+                    ? 'Day'
+                    : 'Night'
+                  : modeLabel}
+              </p>
+              {job.s === 'failed' && <ErrorMessage message={job.message} />}
+              {job.s === 'running' && (
+                <RenderLoader since={job.since} variant={job.variant} />
+              )}
+              {shown ? (
+                <div className="space-y-4">
+                  {result?.day && result.night && (
+                    <div className="flex gap-2">
+                      {(['day', 'night'] as const).map((id) => (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-pressed={view === id}
+                          onClick={() => setView(id)}
+                          className="press type-caption-strong min-h-11 flex-1 rounded-sm border border-hairline hover:border-ink-muted aria-pressed:border-ink aria-pressed:bg-parchment aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-ink"
+                        >
+                          {id === 'day' ? 'Day' : 'Night'}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <p className="type-caption text-ink-muted">
+                    This preview illustrates the look of the fixture. Actual
+                    placement and light levels may vary.
+                  </p>
+                  <div className="grid gap-2">
+                    <a
+                      href={shown}
+                      className="button-primary"
+                      download={handle + '-' + view + '.jpg'}
+                    >
+                      <Download size={16} aria-hidden />
+                      Download image
+                    </a>
+                    <button
+                      type="button"
+                      className="button-secondary"
+                      onClick={quote}
+                    >
+                      Get a quote
+                    </button>
+                  </div>
+                  <Link to={'/products/' + handle} className="link-line">
+                    View fixture <ArrowRight size={16} aria-hidden />
+                  </Link>
+                  {!busy && (
+                    <p className="type-fine text-ink-subtle">
+                      {left} of {max} free previews left.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                job.s !== 'running' && (
+                  <form
+                    method="post"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void generate();
+                    }}
+                  >
+                    {lead ? (
+                      <p className="type-body text-ink-muted">
+                        {left} of {max} free previews left.
+                      </p>
+                    ) : (
+                      <fieldset disabled={sending} className="grid gap-2">
+                        <p className="type-caption text-ink-muted">
+                          Your preview will appear here. A lighting designer may
+                          follow up with pricing.
+                        </p>
+                        {(
+                          [
+                            {field: 'name', label: 'Full name', type: 'text'},
+                            {field: 'email', label: 'Email', type: 'email'},
+                            {field: 'phone', label: 'Phone', type: 'tel'},
+                          ] as const
+                        ).map(({field, label, type}) => {
+                          const id = 'viz-' + field;
+                          const error = errors?.[field];
+                          return (
+                            <label
+                              key={field}
+                              className="grid gap-1.5 type-caption-strong"
+                              htmlFor={id}
+                            >
+                              {label}
+                              <input
+                                className={cn(
+                                  'field-input font-normal',
+                                  error && 'border-ink',
+                                )}
+                                id={id}
+                                value={form[field]}
+                                type={type}
+                                required
+                                autoComplete={field === 'phone' ? 'tel' : field}
+                                aria-invalid={!!error}
+                                aria-describedby={
+                                  error ? id + '-error' : undefined
+                                }
+                                onChange={(e) => {
+                                  setForm({...form, [field]: e.target.value});
+                                  setErrors({...errors, [field]: undefined});
+                                }}
+                              />
+                              {error && (
+                                <span
+                                  className="type-fine"
+                                  id={id + '-error'}
+                                  role="alert"
+                                >
+                                  {error}
+                                </span>
+                              )}
+                            </label>
+                          );
+                        })}
+                        <label className="type-caption flex gap-3 items-center min-h-11 text-ink-muted">
+                          <input
+                            type="checkbox"
+                            id="viz-consent"
+                            required
+                            checked={consent}
+                            onChange={(e) => setConsent(e.target.checked)}
+                            className="size-4 shrink-0 accent-ink"
+                          />
+                          <span>
+                            I agree to the{' '}
+                            <Link
+                              to="/privacy-policy"
+                              className="underline underline-offset-4"
+                              target="_blank"
+                            >
+                              Privacy Policy
+                            </Link>
+                            .
+                          </span>
+                        </label>
+                        {errors?.consent && !consent && (
+                          <ErrorMessage message={errors.consent} />
+                        )}
+                        <details className="group">
+                          <summary className="type-caption flex items-center min-h-11 cursor-pointer gap-2 text-ink-muted hover:text-ink">
+                            {sms
+                              ? 'Text updates enabled'
+                              : 'Text updates (optional)'}{' '}
+                            <ChevronDown
+                              className="size-4 group-open:rotate-180 motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out"
+                              aria-hidden
+                            />
+                          </summary>
+                          <SmsConsent
+                            checked={sms}
+                            onCheckedChange={setSms}
+                            id="viz-sms"
+                          />
+                        </details>
+                      </fieldset>
+                    )}
+                    <div className="mt-5 flex items-center gap-6">
+                      <button
+                        type="button"
+                        className="link-line min-w-11"
+                        onClick={() => goTo(2)}
+                        disabled={busy}
+                      >
+                        Back
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={busy}
+                        className="button-primary grow"
+                      >
+                        {sending ? (
+                          <>
+                            <Loader2
+                              className="size-4 motion-safe:animate-spin"
+                              aria-hidden
+                            />
+                            Starting preview…
+                          </>
+                        ) : (
+                          'Create preview'
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                )
+              )}
+            </>
+          )}
+          {(step === 1 || step === 2) && product && (
+            <div className="mt-5 flex items-center gap-6">
               <button
                 type="button"
-                onClick={() => void generate()}
-                disabled={!canGenerate || (!lead && !consent)}
-                className="press mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-sm bg-primary px-6 text-[15px] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-40"
+                className="link-line min-w-11"
+                onClick={() => goTo(step - 1)}
               >
-                {sending || running ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" /> Rendering…
-                  </>
-                ) : (
-                  <>
-                    Show it in my room <ArrowRight className="size-4" />
-                  </>
-                )}
+                Back
               </button>
-            ) : left <= 0 ? (
-              <p className="type-caption mt-4 text-ink-muted">
-                That’s all {max} free renders. Get a quote and our designer will
-                mock up the rest of your space.
-              </p>
-            ) : null}
-            {!photo ? (
-              <p className="type-fine mt-2 text-ink-subtle">
-                Upload a photo of your room first.
-              </p>
-            ) : null}
-          </Step>
-
-          <p className="type-fine flex items-center gap-1.5 border-t border-hairline pt-5 text-ink-subtle">
-            <Lock className="size-3.5 shrink-0" /> Your photo is used only to
-            create your render.
-          </p>
+              <button
+                type="button"
+                className="button-primary grow"
+                onClick={() => goTo(step + 1)}
+              >
+                Continue <ArrowRight size={16} aria-hidden />
+              </button>
+            </div>
+          )}
         </div>
       </section>
     </div>
   );
 }
 
-function ResultCard({
-  result,
-  view,
-  url,
-  spaceName,
-  nightPending,
-  lead,
-}: {
-  result: Result;
-  view: Variant;
-  url: string;
-  spaceName: string;
-  nightPending: boolean;
-  lead: Lead | null;
-}) {
-  const {open} = useAside();
+function ErrorMessage({message}: {message: string}) {
   return (
-    <div className="fade-up mt-2 rounded-[4px] border border-hairline bg-parchment p-4">
-      <p className="type-body-strong text-ink">
-        Here’s the {result.title} in {spaceName}.
-      </p>
-      <p className="type-caption mt-1 text-ink-muted">
-        Drag across the picture to compare before and after.
-        {result.mode === 'both'
-          ? nightPending
-            ? ' The night version is on its way — it appears on the picture in about a minute.'
-            : ' Switch day and night in the corner of the picture.'
-          : ''}
-      </p>
-      <div className="mt-4 grid grid-cols-2 gap-2.5">
-        <a
-          href={url}
-          download={`${result.handle}-${view}.jpg`}
-          className="press inline-flex h-12 items-center justify-center gap-2 rounded-sm border border-ink/80 bg-canvas text-[14px] font-medium text-ink hover:bg-canvas/70"
-        >
-          <Download className="size-4" /> Download image
-        </a>
-        <button
-          type="button"
-          onClick={() =>
-            open('quote', {
-              productTitle: result.title,
-              quantity: 1,
-              path: `/products/${result.handle}`,
-              kind: 'pricing',
-              contact: lead ?? undefined,
-            })
-          }
-          className="press inline-flex h-12 items-center justify-center gap-2 rounded-sm bg-primary text-[14px] font-medium text-primary-foreground hover:bg-primary/90"
-        >
-          Get a quote
-        </button>
-      </div>
-    </div>
+    <p role="alert" className="type-caption my-4 flex items-start gap-2">
+      <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+      {message}
+    </p>
   );
 }
 
-function Step({
-  n,
-  title,
-  done,
-  children,
-}: {
-  n: number;
-  title: string;
-  done: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <h2 className="type-tagline flex items-center gap-3 text-ink">
-        <span
-          className={cn(
-            'grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-semibold',
-            done
-              ? 'bg-primary text-primary-foreground'
-              : 'border border-hairline text-ink-muted',
-          )}
-        >
-          {done ? <Check className="check-pop size-3.5" strokeWidth={3} /> : n}
-        </span>
-        {title}
-      </h2>
-      <div className="mt-4">{children}</div>
-    </div>
-  );
-}
-
-function Field({
-  id,
-  label,
-  value,
-  onChange,
-  error,
-  type = 'text',
-  ...rest
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  error?: string;
-  type?: string;
-  placeholder?: string;
-  autoComplete?: string;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id} className="type-caption-strong text-ink">
-        {label}
-      </Label>
-      <input
-        id={id}
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={Boolean(error)}
-        className={cn(
-          'h-11 rounded-sm border bg-canvas px-3.5 type-body outline-none transition-colors placeholder:text-ink-subtle focus:border-ink',
-          error ? 'border-destructive' : 'border-hairline',
-        )}
-        {...rest}
-      />
-      {error ? <p className="type-caption text-destructive">{error}</p> : null}
-    </div>
-  );
-}
-
-/** Day / night switch on the picture; night shows its own progress until it lands. */
-function VariantToggle({
-  result,
-  view,
-  onView,
-  nightSince,
-}: {
-  result: Result;
-  view: Variant;
-  onView: (v: Variant) => void;
-  nightSince: number | null;
-}) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Time of day"
-      className="glass-dark absolute bottom-3 right-3 flex gap-1 rounded-[4px] p-1 text-[13px] font-medium text-white"
-    >
-      {(['day', 'night'] as const).map((v) => {
-        const ready = Boolean(result[v]);
-        const on = view === v && ready;
-        return (
-          <button
-            key={v}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            disabled={!ready}
-            onClick={() => onView(v)}
-            className={cn(
-              'flex items-center gap-1.5 rounded-[3px] px-3 py-1.5 transition-colors',
-              on ? 'bg-white text-ink' : 'text-white/80 hover:text-white',
-              !ready && 'cursor-default text-white/70 hover:text-white/70',
-            )}
-          >
-            {v === 'day' ? (
-              <Sun className="size-3.5" />
-            ) : ready || !nightSince ? (
-              <Moon className="size-3.5" />
-            ) : (
-              <Loader2 className="size-3.5 animate-spin" />
-            )}
-            {v === 'day' ? 'Day' : 'Night'}
-            {!ready && nightSince ? (
-              <span className="tnum text-white/60">
-                <Pct since={nightSince} expected={NIGHT_SECONDS} />
-              </span>
-            ) : null}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** The big, unmissable loader for the first render: %, stage checklist, time, a light sweep. */
-function RenderLoader({
-  since,
-  mode,
-  title,
-}: {
-  since: number;
-  mode: Mode;
-  title: string;
-}) {
-  const sec = useElapsed(since);
-  const stages = [
-    {at: 0, label: 'Reading your room'},
-    {at: 0.12, label: `Placing the ${title}`},
-    {
-      at: 0.4,
-      label: mode === 'night' ? 'Switching to night' : 'Turning the lights on',
-    },
-    {at: 0.72, label: 'Final details'},
-  ];
-  const current = stages.reduce(
-    (acc, s, i) => (sec >= s.at * FIRST_SECONDS ? i : acc),
-    0,
-  );
-  return (
-    <>
-      <div
-        className="viz-sweep pointer-events-none absolute inset-0"
-        aria-hidden
-      />
-      <div
-        className="absolute inset-0 grid place-items-center p-3 sm:p-6"
-        role="status"
-        aria-live="polite"
-      >
-        <div className="glass-dark fade-up w-full max-w-[400px] rounded-[6px] p-4 ring-1 ring-white/10 sm:p-6">
-          <div className="flex items-center justify-between gap-4">
-            <p className="type-eyebrow text-white/60">
-              {mode === 'both'
-                ? 'Rendering · day first'
-                : `Rendering · ${mode}`}
-            </p>
-            <p className="type-caption tnum text-white/60">
-              {Math.floor(sec / 60)}:
-              {String(Math.floor(sec % 60)).padStart(2, '0')}
-            </p>
-          </div>
-          <p className="tnum mt-2 text-[40px] font-semibold leading-none tracking-tight sm:text-[52px]">
-            {pctOf(sec, FIRST_SECONDS)}%
-          </p>
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/15">
-            <div
-              className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
-              style={{width: `${pctOf(sec, FIRST_SECONDS)}%`}}
-            />
-          </div>
-          <p className="type-caption mt-3 text-white sm:hidden">
-            {stages[current].label}…
-          </p>
-          <ol className="mt-4 hidden flex-col gap-2 sm:flex">
-            {stages.map((s, i) => (
-              <li
-                key={s.label}
-                className={cn(
-                  'type-caption flex items-center gap-2.5',
-                  i > current ? 'text-white/40' : 'text-white',
-                )}
-              >
-                {i < current ? (
-                  <Check className="size-4 text-primary" strokeWidth={3} />
-                ) : i === current ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <span className="grid size-4 place-items-center">
-                    <span className="size-1.5 rounded-full bg-white/30" />
-                  </span>
-                )}
-                {s.label}
-              </li>
-            ))}
-          </ol>
-          <p className="type-fine mt-4 text-white/55">
-            {mode === 'both'
-              ? 'Day takes about a minute, then night about a minute more.'
-              : 'Takes about a minute.'}{' '}
-            Keep this tab open.
-          </p>
-        </div>
-      </div>
-    </>
-  );
-}
-
-function Pct({since, expected}: {since: number; expected: number}) {
-  return <>{pctOf(useElapsed(since), expected)}%</>;
-}
-
-/** Eases toward 95% over the typical time; the real result replaces it. */
-function pctOf(sec: number, expected: number) {
-  return Math.round(
-    Math.min(95, 100 * (1 - Math.exp(-sec / (expected / 2.2)))),
-  );
-}
-
-function useElapsed(since: number) {
+function RenderLoader({since, variant}: {since: number; variant: Variant}) {
   const [now, setNow] = useState(since);
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 500);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
   }, []);
-  return Math.max(0, (now - since) / 1000);
+  const seconds = Math.max(0, Math.floor((now - since) / 1000));
+  return (
+    <div className="my-5 space-y-2">
+      <div className="type-body-strong flex items-center gap-3">
+        <Loader2 size={20} aria-hidden className="motion-safe:animate-spin" />
+        <span role="status">Creating the {variant} view…</span>
+        <span className="type-caption ml-auto tabular-nums text-ink-muted">
+          {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+        </span>
+      </div>
+      <p className="type-caption text-ink-muted">
+        Keep this tab open. Each view takes about a minute.
+      </p>
+    </div>
+  );
 }
 
-function Overlay({children}: {children: React.ReactNode}) {
-  return (
-    <div
-      className="fade-up absolute inset-0 flex flex-col items-center justify-center p-6 text-center"
-      role="status"
-    >
-      {children}
-    </div>
+function useReleaseUrl(url?: string) {
+  useEffect(
+    () => () => {
+      if (url) URL.revokeObjectURL(url);
+    },
+    [url],
   );
 }
 
 /** Downscale to ≤2048 px JPEG: fast upload, EXIF rotation applied, HEIC fails early (we say so). */
-async function prepare(file: File): Promise<Photo> {
+async function prepare(file: Blob): Promise<Photo> {
   const bmp = await createImageBitmap(file, {imageOrientation: 'from-image'});
   const s = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement('canvas');
@@ -992,7 +971,13 @@ async function post(
     else fd.append(k, v);
   }
   try {
-    const res = await fetch('/api/visualize', {method: 'POST', body: fd});
+    const res = await fetch('/api/visualize', {
+      method: 'POST',
+      body: fd,
+      signal: AbortSignal.timeout(
+        fields.intent === 'generate' ? 90_000 : 35_000,
+      ),
+    });
     return (await res.json()) as VisualizeResult;
   } catch {
     return null;
@@ -1012,20 +997,14 @@ function toObjectUrl(b64: string) {
 }
 
 const VISUALIZER_PRODUCTS_QUERY = `#graphql
+  ${LISTING_FRAGMENT}
   query VisualizerProducts($country: CountryCode, $language: LanguageCode)
     @inContext(country: $country, language: $language) {
     products(first: 100, sortKey: BEST_SELLING) {
       nodes {
-        handle
+        ...Listing
         title
         productType
-        featuredImage {
-          id
-          url
-          altText
-          width
-          height
-        }
       }
     }
   }

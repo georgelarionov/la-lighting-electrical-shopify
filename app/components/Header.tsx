@@ -1,22 +1,30 @@
-import {forwardRef, Suspense, useEffect} from 'react';
-import {Await, Link, NavLink, useAsyncValue} from 'react-router';
+import {forwardRef, useEffect, useState} from 'react';
+import {Link, NavLink} from 'react-router';
 import {
   type CartViewPayload,
-  Image,
   useAnalytics,
   useOptimisticCart,
 } from '@shopify/hydrogen';
 import type {NavQuery, CartApiQueryFragment} from 'storefrontapi.generated';
-import {Menu as MenuIcon, ShoppingBag, UserRound, X} from 'lucide-react';
+import {
+  DraftingCompass,
+  Menu as MenuIcon,
+  PanelTop,
+  PlugZap,
+  Search,
+  ShoppingBag,
+  UserRound,
+  X,
+} from 'lucide-react';
 import {NavigationMenu} from 'radix-ui';
-import {useAside} from '~/components/Aside';
+import {useAside, useShellDialog} from '~/components/Aside';
 import {
   MegaMenuItem,
   MobileMegaSection,
   type MegaItem,
 } from '~/components/MegaMenu';
+import {CatalogImage} from '~/components/catalog/CatalogImage';
 import {Logo} from '~/components/Logo';
-import {Button} from '~/components/ui/button';
 import {buildNav} from '~/lib/nav';
 import {SERVICES} from '~/lib/services-catalog';
 import {CONTACT, MOBILE_NAV, PRIMARY_NAV} from '~/lib/site';
@@ -48,33 +56,39 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
     blurb: c.blurb,
     url: c.url,
     featured: c.featured,
-    thumb: c.image ? (
-      <Image
-        data={c.image}
-        sizes="(min-width: 1024px) 20rem, 30vw"
-        className="absolute inset-0 h-full w-full object-cover"
+    thumb: (
+      <CatalogImage
+        handle={c.productHandle}
+        image={c.image}
+        alt=""
+        sizes="(min-width: 1152px) 30vw, 5rem"
+        loading="lazy"
       />
-    ) : undefined,
+    ),
   }));
 
   // Services lead with the free lighting plan (the magnet) and the two biggest
   // electrical jobs (panel upgrade, EV charger) — owner's pick, 2026-12.
-  const serviceItems = SERVICES.map((s) => ({
-    key: s.id,
-    title: s.name,
-    blurb: s.blurb,
-    url: `/services/${s.id}`,
-    thumb: (
-      <img
-        src={s.img}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        className="absolute inset-0 h-full w-full object-cover"
-      />
-    ),
-  }));
-  const FEATURED_SERVICES = ['lighting-design', 'panel-upgrades', 'ev-charger-installation'];
+  const icons = {
+    'lighting-design': DraftingCompass,
+    'panel-upgrades': PanelTop,
+    'ev-charger-installation': PlugZap,
+  };
+  const serviceItems = SERVICES.map((s) => {
+    const Icon = icons[s.id as keyof typeof icons];
+    return {
+      key: s.id,
+      title: s.name,
+      blurb: s.blurb,
+      url: `/services/${s.id}`,
+      thumb: Icon && (
+        <span className="grid h-full place-items-center text-ink-muted">
+          <Icon aria-hidden className="size-6 nav:size-10" strokeWidth={1.25} />
+        </span>
+      ),
+    };
+  });
+  const FEATURED_SERVICES = Object.keys(icons);
   const serviceFeatured = FEATURED_SERVICES.map((id) =>
     serviceItems.find((s) => s.key === id),
   ).filter((s): s is (typeof serviceItems)[number] => Boolean(s));
@@ -86,9 +100,9 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
     .map((s) => ({...s, blurb: ''}));
 
   return (
-    <header className="relative z-50">
+    <header className="relative z-50 md:sticky md:-top-10">
       <UtilityBar />
-      <div className="sticky top-0 z-50 border-b border-hairline bg-canvas">
+      <div className="relative z-50 border-b border-hairline bg-canvas">
         {/* Radix wraps the *List* in its own position:relative div, so a panel
             positioned from inside an Item can only ever be as wide as the five
             centered nav links. The Viewport below is the escape hatch: Radix
@@ -99,14 +113,14 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
           aria-label="Primary"
           className="relative"
         >
-          <div className="container-page flex h-14 items-center justify-between gap-4 md:grid md:h-16 md:grid-cols-[1fr_auto_1fr]">
+          <div className="container-page flex h-14 items-center justify-between gap-1 md:h-16 nav:grid nav:grid-cols-[1fr_auto_1fr] nav:gap-4">
             {/* Logo — left on every viewport */}
-            <div className="flex md:justify-start">
-              <Logo className="h-6 md:h-7" />
+            <div className="flex min-w-0 md:justify-start [&>a]:min-h-11">
+              <Logo className="h-auto w-full max-w-48 md:h-7 md:max-w-none md:w-auto nav:max-xl:h-6" />
             </div>
 
             {/* Primary nav — centered, desktop only */}
-            <NavigationMenu.List className="hidden list-none items-center justify-center gap-7 md:flex">
+            <NavigationMenu.List className="hidden list-none items-center justify-center gap-3 nav:flex xl:gap-5 2xl:gap-7">
               {PRIMARY_NAV.map((item) => {
                 if (item.mega === 'catalog') {
                   return (
@@ -124,10 +138,10 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
                         <button
                           type="button"
                           onClick={() => open('quote')}
-                          className="group inline-flex items-center gap-2 text-left type-caption text-ink-subtle transition-colors hover:text-ink"
+                          className="group inline-flex min-h-11 items-center gap-2 text-left type-caption text-ink-subtle hover:text-ink"
                         >
                           Not sure what you need?
-                          <span className="font-medium text-ink transition-colors group-hover:text-primary">
+                          <span className="font-medium text-ink group-hover:text-primary">
                             Get a free lighting plan
                           </span>
                         </button>
@@ -152,10 +166,10 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
                         <Link
                           to="/lighting-calculator"
                           prefetch="intent"
-                          className="group inline-flex items-center gap-2 type-caption text-ink-subtle transition-colors hover:text-ink"
+                          className="group inline-flex min-h-11 items-center gap-2 type-caption text-ink-subtle hover:text-ink"
                         >
                           Sizing a room yourself?
-                          <span className="font-medium text-ink transition-colors group-hover:text-primary">
+                          <span className="font-medium text-ink group-hover:text-primary">
                             Try the lighting calculator
                           </span>
                         </Link>
@@ -166,10 +180,13 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
                 return (
                   <NavigationMenu.Item key={item.to}>
                     <NavigationMenu.Link asChild>
-                      <HeaderNavLink to={item.to} className="inline-flex items-center">
+                      <HeaderNavLink
+                        to={item.to}
+                        className="inline-flex items-center"
+                      >
                         {item.label}
                         {item.badge ? (
-                          <span className="ml-1.5 rounded-[3px] bg-primary/10 px-1.5 py-px text-[10px] font-semibold uppercase tracking-[0.06em] text-primary">
+                          <span className="ml-1.5 rounded-sm bg-tile px-1.5 py-px type-fine font-medium text-ink-muted">
                             {item.badge}
                           </span>
                         ) : null}
@@ -181,13 +198,24 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
             </NavigationMenu.List>
 
             {/* Actions — right */}
-            <div className="flex items-center justify-end gap-3">
-              <Button
+            <div className="flex items-center justify-end md:gap-1">
+              <button
+                type="button"
+                aria-haspopup="dialog"
                 onClick={() => open('quote')}
-                className="hidden h-9 px-[18px] type-caption font-medium md:inline-flex"
+                className="button-primary hidden whitespace-nowrap px-4 py-2 md:inline-flex"
               >
                 Request a Quote
-              </Button>
+              </button>
+              <button
+                type="button"
+                onClick={() => open('search')}
+                aria-label="Search"
+                aria-haspopup="dialog"
+                className="press inline-flex size-11 items-center justify-center rounded-sm hover:bg-tile md:bg-parchment"
+              >
+                <Search className="size-5" strokeWidth={1.75} />
+              </button>
               <AccountLink
                 isLoggedIn={isLoggedIn}
                 className="hidden md:inline-flex"
@@ -206,15 +234,14 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
             </div>
           </div>
 
-          <div className="absolute inset-x-0 top-full hidden md:block">
+          <div className="absolute inset-x-0 top-full hidden nav:block">
             <NavigationMenu.Viewport
               className={cn(
-                'w-full origin-top border-b border-hairline bg-canvas',
-                'shadow-[0_16px_32px_-24px_rgba(0,0,0,0.35)]',
-                'data-[state=open]:animate-in data-[state=closed]:animate-out',
+                'max-h-[calc(100dvh-6.5rem)] w-full origin-top overflow-y-auto overscroll-contain border-b border-hairline bg-canvas',
+                'motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out',
                 'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
                 'data-[state=closed]:slide-out-to-top-1 data-[state=open]:slide-in-from-top-1',
-                'duration-200',
+                'duration-200 ease-out',
               )}
             />
           </div>
@@ -252,10 +279,10 @@ function AccountLink({
       aria-label={isLoggedIn ? 'Account' : 'Sign in'}
       title={isLoggedIn ? 'Account' : 'Sign in'}
       className={cn(
-        'relative inline-flex items-center justify-center transition-colors',
+        'press relative inline-flex items-center justify-center',
         pill
-          ? 'size-9 rounded-sm bg-parchment text-ink hover:bg-parchment/70'
-          : 'size-10',
+          ? 'size-11 rounded-sm bg-parchment text-ink hover:bg-tile'
+          : 'size-11',
         className,
       )}
     >
@@ -278,7 +305,7 @@ function UtilityBar() {
         <div className="flex min-w-0 items-center gap-6">
           <a
             href={CONTACT.phoneHref}
-            className="whitespace-nowrap font-medium underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center whitespace-nowrap font-medium underline-offset-4 hover:underline"
           >
             {CONTACT.phoneDisplay}
           </a>
@@ -289,7 +316,7 @@ function UtilityBar() {
             href={CONTACT.mapHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden min-w-0 truncate text-body-muted underline-offset-4 hover:text-white hover:underline lg:block"
+            className="hidden min-h-11 min-w-0 truncate py-3 text-body-muted underline-offset-4 hover:text-white hover:underline lg:block"
           >
             {CONTACT.addressFull}
           </a>
@@ -317,11 +344,11 @@ const HeaderNavLink = forwardRef<
       prefetch="intent"
       className={({isActive}) =>
         cn(
-          'type-caption font-medium text-ink transition-colors hover:text-primary',
-          'rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+          'min-h-11 min-w-11 justify-center type-caption font-medium text-ink underline-offset-4 hover:underline',
+          'rounded-sm',
           // Same-page hash links resolve to pathname "/", so NavLink reports
           // them active on the homepage — only highlight real route targets.
-          isActive && !to.includes('#') && 'text-primary',
+          isActive && !to.includes('#') && 'underline',
           className,
         )
       }
@@ -336,9 +363,10 @@ function MobileMenuToggle() {
   return (
     <button
       type="button"
-      className="-mr-2 inline-flex size-10 items-center justify-center text-ink md:hidden"
+      className="press -mr-2 inline-flex size-11 items-center justify-center rounded-sm text-ink hover:bg-tile nav:hidden"
       onClick={() => open('mobile')}
       aria-label="Open menu"
+      aria-haspopup="dialog"
     >
       <MenuIcon className="size-6" strokeWidth={1.75} />
     </button>
@@ -363,123 +391,129 @@ function MobileNav({
   serviceFeatured: MegaItem[];
   serviceRest: MegaItem[];
 }) {
-  const {type, close, open} = useAside();
-  const expanded = type === 'mobile';
+  const {open} = useAside();
+  const {dialog, expanded, close} = useShellDialog('mobile');
 
   useEffect(() => {
     if (!expanded) return;
-    const abortController = new AbortController();
-    document.addEventListener(
-      'keydown',
-      (event: KeyboardEvent) => {
-        if (event.key === 'Escape') close();
-      },
-      {signal: abortController.signal},
-    );
-    document.body.style.overflow = 'hidden';
-    return () => {
-      abortController.abort();
-      document.body.style.overflow = '';
+    const desktop = window.matchMedia('(min-width: 72rem)');
+    const onChange = () => {
+      if (desktop.matches) close();
     };
+    desktop.addEventListener('change', onChange);
+    return () => desktop.removeEventListener('change', onChange);
   }, [expanded, close]);
 
   return (
-    <div
-      role="dialog"
-      aria-modal
+    <dialog
+      ref={dialog}
+      onCancel={close}
       aria-label="Menu"
-      aria-hidden={!expanded}
-      className={cn(
-        'fixed inset-0 z-[100] flex flex-col bg-tile text-white transition-opacity duration-300 md:hidden',
-        expanded ? 'opacity-100' : 'pointer-events-none opacity-0',
-      )}
+      className="shell-dialog fixed inset-0 h-full max-h-none w-full max-w-none overflow-hidden bg-tile-deep p-0 text-white backdrop:bg-transparent"
     >
-      <div className="flex h-14 shrink-0 items-center justify-between px-5">
-        <Link to="/" onClick={close} aria-label="Home" className="inline-flex">
-          <Logo className="h-6 brightness-0 invert" withLink={false} />
-        </Link>
-        <div className="flex items-center gap-5">
-          <CartToggle
-            cart={cart}
-            onNavigate={close}
-            className="size-7 text-white hover:text-white/80"
-          />
-          <button
-            type="button"
+      <nav
+        aria-label="Primary"
+        className="flex h-full flex-col [&_:focus-visible]:outline-white"
+      >
+        <div className="flex h-14 shrink-0 items-center justify-between px-5">
+          <Link
+            to="/"
             onClick={close}
-            aria-label="Close menu"
-            className="-mr-1 inline-flex size-8 items-center justify-center text-white"
+            aria-label="Home"
+            className="inline-flex min-h-11 items-center"
           >
-            <X className="size-6" strokeWidth={1.75} />
-          </button>
-        </div>
-      </div>
-
-      <div className="flex flex-1 flex-col justify-between gap-8 overflow-y-auto px-7 pb-10 pt-7">
-        <nav className="flex flex-col" role="navigation" aria-label="Primary">
-          <MobileMegaSection
-            label="Catalog"
-            href="/collections"
-            featured={categoryFeatured}
-            rest={categoryRest}
-            footerLabel="Browse all products"
-            onNavigate={close}
-          />
-          <MobileMegaSection
-            label="Services"
-            href="/services"
-            featured={serviceFeatured}
-            rest={serviceRest}
-            footerLabel="See all services"
-            onNavigate={close}
-          />
-
-          {MOBILE_NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              prefetch="intent"
+            <Logo className="h-5 brightness-0 invert" withLink={false} />
+          </Link>
+          <div className="flex items-center gap-1">
+            <CartToggle
+              cart={cart}
+              onNavigate={close}
+              className="size-11 text-white hover:text-white/80"
+            />
+            <button
+              type="button"
               onClick={close}
-              className={({isActive}) =>
-                cn(
-                  'py-3.5 text-[1.75rem] font-semibold leading-[1.1] tracking-[-0.01em] text-white transition-colors hover:text-sky',
-                  isActive && !item.to.includes('#') && 'text-sky',
-                )
-              }
+              aria-label="Close menu"
+              className="press -mr-2 inline-flex size-11 items-center justify-center rounded-sm text-white hover:bg-white/10"
             >
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
+              <X className="size-6" strokeWidth={1.75} />
+            </button>
+          </div>
+        </div>
 
-        <div className="flex shrink-0 flex-col gap-5">
-          <Button
-            onClick={() => open('quote')}
-            className="h-12 w-full text-base font-semibold"
-          >
-            Request a Quote
-          </Button>
-          <div className="flex flex-col gap-3.5">
-            <a
-              href={CONTACT.phoneHref}
-              className="text-[1.375rem] font-semibold leading-tight text-white"
-            >
-              {CONTACT.phoneDisplay}
-            </a>
-            <div className="flex flex-col gap-1.5 type-caption text-body-muted">
-              <span>{CONTACT.hoursDisplay}</span>
-              <span>{CONTACT.addressFull}</span>
-              <a
-                href={`mailto:${CONTACT.emailSales}`}
-                className="break-all transition-colors hover:text-white"
+        <div className="flex flex-1 flex-col justify-between gap-8 overflow-y-auto overscroll-contain px-gutter pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4">
+          <div className="flex flex-col">
+            <MobileMegaSection
+              label="Catalog"
+              href="/collections"
+              featured={categoryFeatured}
+              rest={categoryRest}
+              footerLabel="Browse all products"
+              onNavigate={close}
+            />
+            <MobileMegaSection
+              label="Services"
+              href="/services"
+              featured={serviceFeatured}
+              rest={serviceRest}
+              footerLabel="See all services"
+              onNavigate={close}
+            />
+
+            {MOBILE_NAV.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                prefetch="intent"
+                onClick={close}
+                className={({isActive}) =>
+                  cn(
+                    'py-3.5 type-display-sm text-white underline-offset-4 hover:underline',
+                    isActive && !item.to.includes('#') && 'underline',
+                  )
+                }
               >
-                {CONTACT.emailSales}
+                {item.label}
+                {item.to === '/visualizer' && (
+                  <span className="ml-2 align-middle type-fine text-body-muted">
+                    New
+                  </span>
+                )}
+              </NavLink>
+            ))}
+          </div>
+
+          <div className="flex shrink-0 flex-col gap-5">
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => open('quote')}
+              className="press h-12 w-full rounded-sm bg-canvas text-base font-medium text-ink hover:bg-tile"
+            >
+              Request a Quote
+            </button>
+            <div className="flex flex-col gap-1">
+              <a
+                href={CONTACT.phoneHref}
+                className="type-tagline inline-flex min-h-11 items-center text-white"
+              >
+                {CONTACT.phoneDisplay}
               </a>
+              <div className="flex flex-col gap-1.5 type-caption text-body-muted">
+                <span>{CONTACT.hoursDisplay}</span>
+                <span>{CONTACT.addressFull}</span>
+                <a
+                  href={`mailto:${CONTACT.emailSales}`}
+                  className="inline-flex min-h-11 items-center wrap-anywhere hover:text-white"
+                >
+                  {CONTACT.emailSales}
+                </a>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </nav>
+    </dialog>
   );
 }
 
@@ -494,38 +528,27 @@ function CartToggle({
   /** Dismiss the mobile overlay — it would otherwise cover the cart page. */
   onNavigate?: () => void;
 }) {
-  return (
-    <Suspense
-      fallback={
-        <CartBadge
-          count={0}
-          className={className}
-          pill={pill}
-          onNavigate={onNavigate}
-        />
-      }
-    >
-      <Await resolve={cart}>
-        <CartBanner className={className} pill={pill} onNavigate={onNavigate} />
-      </Await>
-    </Suspense>
-  );
-}
-
-function CartBanner({
-  className,
-  pill,
-  onNavigate,
-}: {
-  className?: string;
-  pill?: boolean;
-  onNavigate?: () => void;
-}) {
-  const originalCart = useAsyncValue() as CartApiQueryFragment | null;
-  const cart = useOptimisticCart(originalCart);
+  // Resolve after hydration so both responsive badges stay in sync during
+  // revalidation without suspending the navigation.
+  const [resolved, setResolved] = useState<CartApiQueryFragment | null>(null);
+  useEffect(() => {
+    let current = true;
+    void cart.then(
+      (value) => {
+        if (current) setResolved(value);
+      },
+      () => {
+        if (current) setResolved(null);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [cart]);
+  const optimistic = useOptimisticCart(resolved);
   return (
     <CartBadge
-      count={cart?.totalQuantity ?? 0}
+      count={optimistic?.totalQuantity ?? 0}
       className={className}
       pill={pill}
       onNavigate={onNavigate}
@@ -552,12 +575,14 @@ function CartBadge({
     <Link
       to="/cart"
       prefetch="intent"
+      aria-live="polite"
+      aria-atomic="true"
       aria-label={`Cart, ${count} item${count === 1 ? '' : 's'}`}
       className={cn(
-        'relative inline-flex items-center justify-center transition-colors',
+        'press relative inline-flex items-center justify-center',
         pill
-          ? 'size-9 rounded-sm bg-parchment text-ink hover:bg-parchment/70'
-          : 'size-10',
+          ? 'size-11 rounded-sm bg-parchment text-ink hover:bg-tile'
+          : 'size-11',
         className,
       )}
       onClick={() => {
@@ -572,7 +597,10 @@ function CartBadge({
     >
       <ShoppingBag className="size-5" strokeWidth={1.75} />
       {count > 0 && (
-        <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground">
+        <span
+          key={count}
+          className="absolute -right-0.5 -top-0.5 tabular-nums motion-safe:animate-enter inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 type-fine font-medium leading-4 text-primary-foreground"
+        >
           {count}
         </span>
       )}

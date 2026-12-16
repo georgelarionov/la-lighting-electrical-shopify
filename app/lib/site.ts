@@ -131,31 +131,29 @@ export const LEGAL_NAV: ReadonlyArray<{label: string; to: string}> = [
   {label: 'Terms and Conditions', to: '/terms'},
 ];
 
-/** Slim credential strip shown directly under the hero. */
-export const TRUST_ITEMS: ReadonlyArray<string> = [
-  'C-10 Licensed',
-  'Fully Insured',
+/** Homepage credentials and the steps a project goes through. */
+export const TRUST_ITEMS = [
+  'C-10 licensed',
+  'Fully insured',
   '1,000+ installations',
-  'Same-week quotes',
+  'Free lighting plan',
 ];
 
-/** "Why specifiers work with us" ruled list. */
-export const PROMISE_ITEMS: ReadonlyArray<{title: string; body: string}> = [
+export const PROMISE_ITEMS = [
   {
     title: 'Free lighting plan',
-    body: 'Send your space and we return a photometric layout with a fixture list, at no charge.',
+    body: 'Send us your floor plan. We’ll map out fixture locations, quantities and spacing.',
+    to: '/services/lighting-design',
   },
   {
-    title: 'Licensed, insured crew',
-    body: 'C-10 licensed electricians install exactly what we spec, with no subcontracted guesswork.',
+    title: 'Fixture selection',
+    body: 'Choose the lengths, finishes and light output for each part of your space.',
+    to: '/collections',
   },
   {
-    title: 'Built to California code',
-    body: 'Every layout meets Title 24 and ships documented and ready for permits.',
-  },
-  {
-    title: 'Lead times you can plan around',
-    body: 'In-stock fixtures ship in days; custom builds get a firm date before you commit.',
+    title: 'Licensed installation',
+    body: 'Our insured C-10 team can remove your old lighting and install the new fixtures.',
+    to: '/services/commercial-lighting',
   },
 ];
 
@@ -166,17 +164,18 @@ export const PROMISE_ITEMS: ReadonlyArray<{title: string; body: string}> = [
  * ("Recessed", "Pendants", "Controls" — none of which exist) went wrong.
  */
 export const FOOTER_SERVICES: ReadonlyArray<{label: string; to: string}> = [
-  {label: 'Free lighting design', to: '/services/lighting-design'},
-  {label: 'Panel upgrades', to: '/services/panel-upgrades'},
-  {label: 'EV charger installation', to: '/services/ev-charger-installation'},
+  {label: 'Trade pricing', to: '/#trade'},
+  {label: 'Free lighting plan', to: '/services/lighting-design'},
+  {label: 'Commercial retrofits', to: '/services/commercial-lighting'},
+  {label: '3D builder', to: '/products/als-architectural-linear-system/design'},
+  {label: 'Room visualizer', to: '/visualizer'},
   {label: 'Lighting calculator', to: '/lighting-calculator'},
-  {label: 'See it in your space', to: '/visualizer'},
-  {label: 'All services', to: '/services'},
 ];
 
 export const FOOTER_COMPANY: ReadonlyArray<{label: string; to: string}> = [
   {label: 'About us', to: '/pages/about'},
   {label: 'Projects', to: '/projects'},
+  {label: 'Services', to: '/services'},
   {label: 'Blog', to: '/blog'},
   {label: 'Contact', to: '/contact'},
 ];
