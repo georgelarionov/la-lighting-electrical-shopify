@@ -16,6 +16,7 @@ import {
   type QuoteErrors,
 } from '~/lib/home-forms';
 import {COMPANY_NAME_SHORT, CONTACT} from '~/lib/site';
+import {HINT} from '~/lib/home-forms';
 
 const STEPS = ['Project', 'Contact', 'Review'];
 const SERVICE_ICONS = [LampCeiling, DraftingCompass, Wrench];
@@ -391,6 +392,7 @@ function QuoteForm({
             <Field
               name="runLength"
               label="Length (ft)"
+              placeholder="e.g. 24"
               inputMode="decimal"
               maxLength={12}
               error={errors.runLength}
@@ -408,6 +410,7 @@ function QuoteForm({
           <Field
             name="name"
             label="Full name"
+            placeholder={HINT.name}
             autoComplete="name"
             maxLength={80}
             error={errors.name}
@@ -417,6 +420,7 @@ function QuoteForm({
             name="email"
             label="Email"
             type="email"
+            placeholder={HINT.email}
             autoComplete="email"
             maxLength={120}
             error={errors.email}
@@ -425,6 +429,7 @@ function QuoteForm({
           <Field
             name="company"
             label="Company (optional)"
+            placeholder={HINT.company}
             autoComplete="organization"
             maxLength={100}
           />
@@ -432,6 +437,7 @@ function QuoteForm({
             name="phone"
             label="Phone (optional)"
             type="tel"
+            placeholder={HINT.phone}
             autoComplete="tel"
             maxLength={35}
             error={errors.phone}
@@ -503,20 +509,7 @@ function QuoteForm({
               </p>
             </div>
           ))}
-          {failed && (
-            <div className="type-caption pt-4" role="alert">
-              <p className="text-destructive">
-                We couldn’t send your request. Try again or copy your details
-                and email us.
-              </p>
-              <a
-                className="link-line max-w-full wrap-anywhere"
-                href={`mailto:${CONTACT.emailSales}`}
-              >
-                {CONTACT.emailSales}
-              </a>
-            </div>
-          )}
+          {failed && <SendFailed className="pt-4" />}
         </div>
       )}
       <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -650,6 +643,24 @@ function Field({
         <input type={type} {...control} {...props} />
       )}
       <ErrorText name={name} error={error} />
+    </div>
+  );
+}
+
+/** The lead didn't reach the CRM: the form keeps its answers, offer a retry and a direct line. */
+export function SendFailed({className}: {className?: string}) {
+  return (
+    <div className={`type-caption ${className ?? ''}`} role="alert">
+      <p className="text-destructive">
+        We couldn’t send your request. Try again or copy your details and email
+        us.
+      </p>
+      <a
+        className="link-line max-w-full wrap-anywhere"
+        href={`mailto:${CONTACT.emailSales}`}
+      >
+        {CONTACT.emailSales}
+      </a>
     </div>
   );
 }

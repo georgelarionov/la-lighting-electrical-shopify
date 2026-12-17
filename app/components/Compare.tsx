@@ -123,7 +123,7 @@ export function Compare({
           )}
         </div>
       </div>
-      <Chip className="right-3 top-3">{afterLabel}</Chip>
+      {pos < 88 ? <Chip className="right-3 top-3">{afterLabel}</Chip> : null}
       {pos > 12 ? <Chip className="left-3 top-3">Before</Chip> : null}
     </div>
   );

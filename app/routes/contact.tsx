@@ -11,6 +11,8 @@ import {
   type QuoteErrors,
 } from '~/lib/home-forms';
 import {createZohoLead} from '~/lib/zoho';
+import {HINT} from '~/lib/home-forms';
+import {SendFailed} from '~/components/sections/QuoteCta';
 
 export const meta: Route.MetaFunction = ({location}) => {
   return seo({
@@ -29,19 +31,18 @@ export async function action({
 }: Route.ActionArgs): Promise<ContactActionData> {
   const formData = await request.formData();
   const {ok, errors, values} = validateQuote(formData);
-  if (ok) {
-    await createZohoLead(context.env, {
-      name: values.name,
-      email: values.email,
-      phone: values.phone,
-      source: 'Website — contact page',
-      description: describeQuoteLead(values, {
-        smsConsent: formData.get('smsConsent') === 'yes',
-        projectType: String(formData.get('type') ?? '').trim() || undefined,
-      }),
-    });
-  }
-  return {ok, errors};
+  if (!ok) return {ok, errors};
+  const delivered = await createZohoLead(context.env, {
+    name: values.name,
+    email: values.email,
+    phone: values.phone,
+    source: 'Website — contact page',
+    description: describeQuoteLead(values, {
+      smsConsent: formData.get('smsConsent') === 'yes',
+      projectType: String(formData.get('type') ?? '').trim() || undefined,
+    }),
+  });
+  return {ok: delivered};
 }
 
 const PROJECT_TYPES = [
@@ -219,21 +220,21 @@ function ContactForm() {
         <Field
           name="name"
           label="Full name *"
-          placeholder="Jane Smith"
+          placeholder={HINT.name}
           error={errors?.name}
         />
         <Field
           name="email"
           type="email"
           label="Email *"
-          placeholder="jane@company.com"
+          placeholder={HINT.email}
           error={errors?.email}
         />
         <Field
           name="phone"
           type="tel"
           label="Phone"
-          placeholder={CONTACT.phoneDisplay}
+          placeholder={HINT.phone}
           error={errors?.phone}
         />
         <div className="flex flex-col gap-2">
@@ -308,6 +309,9 @@ function ContactForm() {
         checked={smsConsent}
         onCheckedChange={setSmsConsent}
       />
+      {actionData?.ok === false && !errors && !submitting && (
+        <SendFailed className="mt-4" />
+      )}
       <button
         type="submit"
         disabled={submitting || !consent || !smsConsent}

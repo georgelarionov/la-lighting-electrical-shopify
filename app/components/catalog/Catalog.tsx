@@ -11,7 +11,7 @@ export function Catalog({
   collection,
 }: {
   products: CatalogProduct[];
-  collection?: {handle: string; title: string};
+  collection?: {handle: string; title: string; descriptionHtml?: string};
 }) {
   const categories = buildNav(useRouteLoaderData<RootLoader>('root')?.nav);
   const links = [
@@ -45,6 +45,13 @@ export function Catalog({
             </Link>
           </div>
         </div>
+        {/* Merchant-authored category copy: the page's indexable intro. */}
+        {collection?.descriptionHtml ? (
+          <div
+            className="rich-text type-body mt-3 max-w-2xl text-ink-muted"
+            dangerouslySetInnerHTML={{__html: collection.descriptionHtml}}
+          />
+        ) : null}
         <nav
           ref={rail}
           aria-label="Lighting categories"

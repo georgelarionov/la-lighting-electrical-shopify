@@ -6,6 +6,7 @@ import {DesignTools, HomeHero} from '~/components/sections/Spotlight';
 import {TrustStrip} from '~/components/sections/TrustStrip';
 import {Services} from '~/components/sections/Services';
 import {Projects} from '~/components/sections/Projects';
+import {BlogPosts} from '~/components/sections/BlogPosts';
 import {PromiseSection} from '~/components/sections/Promise';
 import {QuoteCta} from '~/components/sections/QuoteCta';
 import {ALS_HANDLE} from '~/lib/als';
@@ -29,13 +30,23 @@ export const meta: Route.MetaFunction = ({location}) =>
   });
 
 export async function loader({context}: Route.LoaderArgs) {
-  const products = await loadCatalog(context.storefront).catch((error) => {
-    console.error('Unable to load homepage products', error);
-    return [];
-  });
+  const [products, articles] = await Promise.all([
+    loadCatalog(context.storefront).catch((error) => {
+      console.error('Unable to load homepage products', error);
+      return [];
+    }),
+    context.storefront
+      .query(HOME_ARTICLES_QUERY)
+      .then((r) => r.articles.nodes)
+      .catch((error: Error) => {
+        console.error('Unable to load homepage articles', error);
+        return [];
+      }),
+  ]);
   const als = products.find((p) => p.handle === ALS_HANDLE);
   return {
     products,
+    articles,
     volume: Boolean(
       als?.availableForSale && parseTiers(als.volumeTiers?.value).length,
     ),
@@ -64,7 +75,7 @@ export async function action({
 }
 
 export default function Homepage() {
-  const {products, volume} = useLoaderData<typeof loader>();
+  const {products, articles, volume} = useLoaderData<typeof loader>();
   const page = useSectionEnter();
 
   return (
@@ -76,8 +87,31 @@ export default function Homepage() {
       <Services volume={volume} />
       <HomeCatalog products={products} />
       <Projects />
+      <BlogPosts articles={articles} />
       <PromiseSection />
       <QuoteCta />
     </div>
   );
 }
+
+const HOME_ARTICLES_QUERY = `#graphql
+  query HomeArticles($country: CountryCode, $language: LanguageCode)
+    @inContext(country: $country, language: $language) {
+    articles(first: 2, sortKey: PUBLISHED_AT, reverse: true) {
+      nodes {
+        id
+        title
+        handle
+        excerpt
+        tags
+        image {
+          id
+          url
+          altText
+          width
+          height
+        }
+      }
+    }
+  }
+` as const;

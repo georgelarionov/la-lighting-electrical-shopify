@@ -7,6 +7,14 @@
  *   `/api/subscribe` resource route, so they work from any page.
  */
 
+/** Placeholder hints shared by every lead form. */
+export const HINT = {
+  name: 'Your name',
+  email: 'you@company.com',
+  phone: 'Best number to reach you',
+  company: 'Company name',
+};
+
 export const QUOTE_SERVICES = ['Fixtures', 'Lighting plan', 'Installation'];
 
 export type QuoteErrors = Partial<

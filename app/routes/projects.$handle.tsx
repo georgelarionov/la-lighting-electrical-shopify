@@ -61,13 +61,21 @@ export default function ProjectDetail() {
         description={project.summary}
       />
 
-      {project.youtubeId && (
-        <div className="container-page pt-7">
-          <div className="media-frame">
+      <div className="container-page pt-7">
+        <div className="media-frame">
+          {project.youtubeId ? (
             <ProjectVideo youtubeId={project.youtubeId} alt={project.title} />
-          </div>
+          ) : (
+            <img
+              src={project.image}
+              alt={project.title}
+              width={1600}
+              height={900}
+              className="aspect-video w-full object-cover"
+            />
+          )}
         </div>
-      )}
+      </div>
 
       <ProjectGallery handle={project.handle} />
 
@@ -160,7 +168,9 @@ export default function ProjectDetail() {
                 View all
               </Link>
             </div>
-            <ProjectList projects={others} />
+            <div className="mt-8">
+              <ProjectList projects={others} />
+            </div>
           </div>
         ) : null}
       </div>

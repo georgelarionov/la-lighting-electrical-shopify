@@ -14,6 +14,7 @@ import {ALS_HANDLE, CONNECTORS} from '~/lib/als';
 import {parseTiers, tierFor, bulkUnit} from '~/lib/bulk';
 import {CONTACT} from '~/lib/site';
 import {b2bLabel, useB2B} from '~/lib/b2b';
+import {HINT} from '~/lib/home-forms';
 
 type CartSummaryProps = {
   cart: OptimisticCart<CartApiQueryFragment | null>;
@@ -202,6 +203,7 @@ function CheckoutDetails({
           <DetailField
             id={nameId}
             label="Name"
+            placeholder={HINT.name}
             value={name}
             onChange={setName}
             autoComplete="name"
@@ -210,6 +212,7 @@ function CheckoutDetails({
             id={emailId}
             label="Email"
             type="email"
+            placeholder={HINT.email}
             value={email}
             onChange={setEmail}
             autoComplete="email"
@@ -218,6 +221,7 @@ function CheckoutDetails({
             id={phoneId}
             label="Phone"
             type="tel"
+            placeholder={HINT.phone}
             value={phone}
             onChange={setPhone}
             autoComplete="tel"
@@ -240,6 +244,7 @@ function DetailField({
   onChange,
   type = 'text',
   autoComplete,
+  placeholder,
 }: {
   id: string;
   label: string;
@@ -247,6 +252,7 @@ function DetailField({
   onChange: (v: string) => void;
   type?: string;
   autoComplete?: string;
+  placeholder?: string;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -258,8 +264,9 @@ function DetailField({
         type={type}
         value={value}
         autoComplete={autoComplete}
+        placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="h-11 w-full rounded-sm border border-input bg-canvas px-3.5 type-body text-ink"
+        className="h-11 w-full rounded-sm border border-input bg-canvas px-3.5 type-body text-ink placeholder:text-ink-subtle"
       />
     </div>
   );
@@ -294,7 +301,8 @@ function CheckoutHandoff({
     } else if (submitted.current) {
       submitted.current = false;
       if (checkoutUrl && result && !error) {
-        window.location.href = result.cart.checkoutUrl || checkoutUrl;
+        // The prop, not the mutation's URL: Hydrogen's cart.get adds logged_in=true.
+        window.location.href = checkoutUrl;
       }
     }
   }, [pending, result, error, checkoutUrl]);

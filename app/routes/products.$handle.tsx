@@ -161,12 +161,19 @@ function moFields(node: {
   fields?: ReadonlyArray<{
     key: string;
     value?: string | null;
-    reference?: {image?: {url: string; altText?: string | null} | null} | null;
+    reference?: {
+      image?: {
+        url: string;
+        altText?: string | null;
+        width?: number | null;
+        height?: number | null;
+      } | null;
+    } | null;
   }>;
 }) {
   const out: Record<
     string,
-    {value: string; url: string | null; alt: string | null}
+    {value: string; url: string | null; alt: string | null; ratio: number | null}
   > = {};
   for (const f of node.fields ?? []) {
     const img =
@@ -175,6 +182,7 @@ function moFields(node: {
       value: f.value ?? '',
       url: img?.url ?? null,
       alt: img?.altText ?? null,
+      ratio: img?.width && img?.height ? img.width / img.height : null,
     };
   }
   return out;
@@ -199,6 +207,7 @@ function buildContent(product: ProductFragment) {
       body: f.body?.value ?? '',
       img: f.image?.url ?? null,
       imgAlt: f.image?.alt ?? f.heading?.value ?? '',
+      ratio: f.image?.ratio ?? null,
     })),
     featureCards: metaobjects(product.featureCards).map((f) => ({
       icon: (f.icon?.value ?? '').toLowerCase().trim(),
@@ -240,6 +249,7 @@ export default function ProductRoute() {
 
 function ProductPage() {
   const {product, content, als} = useLoaderData<typeof loader>();
+  const featureRatio = content.features.find((f) => f.ratio)?.ratio ?? 4 / 3;
   const {open} = useAside();
   const navigate = useNavigate();
   const b2b = useB2B();
@@ -614,7 +624,7 @@ function ProductPage() {
               </details>
             )}
             {!als && content.highlights.length > 0 && (
-              <ul className="type-caption mt-5 space-y-1.5 text-ink-muted">
+              <ul className="type-caption mt-5 list-disc space-y-2 pl-4 text-ink-muted marker:text-ink-subtle">
                 {content.highlights.map((h) => (
                   <li key={h}>{h}</li>
                 ))}
@@ -648,10 +658,15 @@ function ProductPage() {
             {content.features.map((f) => (
               <div key={f.heading}>
                 {f.img && (
-                  <div className="media-frame mb-5 aspect-[4/3] bg-tile">
+                  // Frames follow the photos' own shape (first one sets it) so
+                  // square shots don't sit between grey bars.
+                  <div
+                    className="media-frame mb-5 bg-tile"
+                    style={{aspectRatio: featureRatio}}
+                  >
                     <img
                       loading="lazy"
-                      className="size-full object-contain"
+                      className="size-full object-cover"
                       src={f.img}
                       alt={f.imgAlt}
                     />
@@ -1289,7 +1304,7 @@ const PRODUCT_FRAGMENT = `#graphql
       key
       value
       reference {
-        ... on MediaImage { image { url altText } }
+        ... on MediaImage { image { url altText width height } }
       }
     }
   }

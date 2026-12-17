@@ -8,6 +8,7 @@ import {Reveal} from '~/components/Reveal';
 import {COMPANY_NAME} from '~/lib/site';
 import {cn} from '~/lib/utils';
 import {categoryServiceHref} from '~/lib/blog';
+import {Subscription} from '~/components/Footer';
 import installation from '~/assets/resort-3.jpg?url';
 import russAvatar from '~/assets/russ-avatar.jpg?url';
 
@@ -223,25 +224,26 @@ export default function Journal() {
         {/* featured */}
         {featured && (
           <Reveal>
-            <div className="lift group mt-8 grid overflow-hidden rounded-lg border border-hairline bg-canvas md:grid-cols-2">
+            <div
+              className={`lift group grid overflow-hidden rounded-lg border border-hairline bg-canvas md:grid-cols-2 ${categories.length > 2 ? 'mt-8' : ''}`}
+            >
               <Link
                 to={featured.href}
                 prefetch="intent"
                 aria-hidden
                 tabIndex={-1}
-                className="img-zoom block overflow-hidden md:order-2"
-                style={{aspectRatio: '16 / 10'}}
+                className="img-zoom relative block aspect-[16/10] overflow-hidden md:order-2 md:aspect-auto md:min-h-80"
               >
                 <PostImage
                   post={featured}
                   eager
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-cover md:absolute md:inset-0"
                 />
               </Link>
-              <div className="flex flex-col justify-center p-7 sm:p-10 md:order-1 md:h-0 md:min-h-full md:overflow-hidden">
+              <div className="flex flex-col justify-center p-7 sm:p-10 md:order-1">
                 <div className="flex items-center gap-3 type-fine text-ink-subtle">
                   <CategoryBadge cat={featured.cat} className="px-2.5 py-1" />
-                  <span className="inline-flex items-center gap-1">
+                  <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
                     <Clock className="size-3.5" /> {featured.read} read
                   </span>
                 </div>
@@ -271,7 +273,9 @@ export default function Journal() {
         )}
 
         {/* grid */}
-        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div
+          className={`grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 ${rest.length ? 'mt-8' : ''}`}
+        >
           {rest.map((p, i) => (
             <Reveal as="article" key={p.title} delay={(i % 3) * 60}>
               <div className="lift group flex h-full flex-col overflow-hidden rounded-lg border border-hairline bg-canvas">
@@ -318,6 +322,24 @@ export default function Journal() {
           ))}
         </div>
       </section>
+
+      {/* newsletter band */}
+      <section className="bg-parchment">
+        <div className="container-page section-y">
+          <Reveal className="mx-auto max-w-md text-center">
+            <h2 className="type-display-sm text-ink">
+              Get new posts in your inbox.
+            </h2>
+            <p className="type-body mt-3 text-ink-muted">
+              A short note when we publish — lighting, energy and code, no
+              filler.
+            </p>
+            <div className="text-left">
+              <Subscription intent="newsletter" id="blog" />
+            </div>
+          </Reveal>
+        </div>
+      </section>
     </div>
   );
 }
@@ -336,7 +358,8 @@ function PostImage({
       <Image
         data={post.image}
         alt={post.title}
-        sizes="(min-width: 1024px) 400px, 100vw"
+        // The featured (eager) image fills half the page, not a grid card.
+        sizes={eager ? '(min-width: 768px) 50vw, 100vw' : '(min-width: 1024px) 400px, 100vw'}
         loading={eager ? 'eager' : 'lazy'}
         className={className}
       />

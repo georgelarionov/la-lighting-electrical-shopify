@@ -119,6 +119,7 @@ export function seo({
     {name: 'twitter:image', content: img},
 
     {tagName: 'link', rel: 'canonical', href: canonical},
-    ...(noindex ? [{name: 'robots', content: 'noindex, nofollow'}] : []),
+    // follow: links out of utility pages (e.g. the ALS builder) still count.
+    ...(noindex ? [{name: 'robots', content: 'noindex, follow'}] : []),
   ];
 }

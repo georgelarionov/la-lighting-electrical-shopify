@@ -34,6 +34,7 @@ import demoAfter from '~/assets/viz/demo-after.jpg?url';
 import sampleOffice from '~/assets/viz/sample-office.jpg?url';
 import sampleRetail from '~/assets/viz/sample-retail.jpg?url';
 import sampleHome from '~/assets/viz/sample-home.jpg?url';
+import {HINT} from '~/lib/home-forms';
 
 export const meta: Route.MetaFunction = ({location}) =>
   seo({
@@ -506,6 +507,14 @@ export default function Visualizer() {
                 Shoot from a corner in daylight. Include the ceiling and keep
                 faces out of frame.
               </p>
+              <p className="type-caption mt-2 text-ink-subtle">
+                Your photo is sent to OpenAI to check it and draw the preview.
+                See our{' '}
+                <Link to="/privacy-policy" className="underline underline-offset-4">
+                  Privacy Policy
+                </Link>
+                .
+              </p>
               <input
                 type="file"
                 ref={fileRef}
@@ -778,6 +787,7 @@ export default function Visualizer() {
                                 id={id}
                                 value={form[field]}
                                 type={type}
+                                placeholder={HINT[field]}
                                 required
                                 autoComplete={field === 'phone' ? 'tel' : field}
                                 aria-invalid={!!error}

@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {Link, useFetcher} from 'react-router';
 import {CheckCircle2} from 'lucide-react';
 import {Aside, useAside} from '~/components/Aside';
@@ -9,7 +9,8 @@ import {Label} from '~/components/ui/label';
 import {Checkbox} from '~/components/ui/checkbox';
 import {SmsConsent} from '~/components/SmsConsent';
 import type {HomeActionData} from '~/lib/home-forms';
-import {CONTACT} from '~/lib/site';
+import {HINT} from '~/lib/home-forms';
+import {SendFailed} from '~/components/sections/QuoteCta';
 
 /**
  * Global "Request a quote" slide-over. Opened via useAside().open('quote')
@@ -24,7 +25,7 @@ import {CONTACT} from '~/lib/site';
  * brief). Sales should never receive one of these wondering what to quote.
  */
 export function QuoteAside() {
-  const {quoteContext} = useAside();
+  const {quoteContext, type} = useAside();
   const forProduct = Boolean(quoteContext);
   const pricing = quoteContext?.kind === 'pricing';
   const service = quoteContext?.kind === 'service';
@@ -36,6 +37,17 @@ export function QuoteAside() {
   // Both consent boxes must be ticked before the form can be submitted.
   const [consent, setConsent] = useState(false);
   const [smsConsent, setSmsConsent] = useState(false);
+  const failed = !submitting && data?.ok === false && !data.errors;
+
+  // A finished request must not greet the next one: once the drawer closes
+  // after a success, start clean. Unsent drafts are left alone.
+  const done = Boolean(data?.ok);
+  useEffect(() => {
+    if (type === 'quote' || !done) return;
+    fetcher.reset();
+    setConsent(false);
+    setSmsConsent(false);
+  }, [type, done, fetcher]);
 
   return (
     <Aside
@@ -143,7 +155,7 @@ export function QuoteAside() {
             id="qd-name"
             name="name"
             label="Full name"
-            placeholder="Jane Smith"
+            placeholder={HINT.name}
             defaultValue={quoteContext?.contact?.name}
             error={errors?.name}
           />
@@ -152,7 +164,7 @@ export function QuoteAside() {
             name="email"
             type="email"
             label="Email"
-            placeholder="jane@company.com"
+            placeholder={HINT.email}
             defaultValue={quoteContext?.contact?.email}
             error={errors?.email}
           />
@@ -161,7 +173,7 @@ export function QuoteAside() {
             name="phone"
             type="tel"
             label="Phone (optional)"
-            placeholder={CONTACT.phoneDisplay}
+            placeholder={HINT.phone}
             defaultValue={quoteContext?.contact?.phone}
             error={errors?.phone}
           />
@@ -252,6 +264,7 @@ export function QuoteAside() {
             onCheckedChange={setSmsConsent}
           />
 
+          {failed && <SendFailed />}
           <Button
             type="submit"
             disabled={submitting || !consent || !smsConsent}

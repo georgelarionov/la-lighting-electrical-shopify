@@ -110,6 +110,7 @@ export default function PrivacyPolicy() {
         </p>
         <ul>
           <li><strong>Service Providers / Vendors</strong> that perform services on our behalf, such as payment processors, hosting providers, CRM platforms, email and SMS platform providers, scheduling software, accounting providers, and analytics services.</li>
+          <li><strong>AI image providers</strong> (OpenAI): room photos you upload to our room visualizer are sent to OpenAI to check the photo and generate the preview.</li>
           <li><strong>Business Partners and Subcontractors</strong> that help us deliver electrical and lighting services to you.</li>
           <li><strong>Legal and Regulatory Authorities</strong> when required by law, subpoena, court order, or other legal process, or to protect our rights, property, or safety, or that of our customers or others.</li>
           <li><strong>Successors in Interest</strong> in connection with a merger, acquisition, financing, reorganization, bankruptcy, or sale of all or a portion of our assets.</li>

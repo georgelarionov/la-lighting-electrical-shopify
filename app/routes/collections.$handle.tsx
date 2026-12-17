@@ -14,7 +14,7 @@ export const meta: Route.MetaFunction = ({data, location}) => {
     title: `${c.seo.title || c.title} | ${COMPANY_NAME}`,
     description: c.seo.description || c.description || undefined,
     url: location.pathname,
-    image: c.products[0]?.featuredImage.url,
+    image: c.image?.url ?? c.products[0]?.featuredImage.url,
     noindex: !c.products.length,
   });
   return [

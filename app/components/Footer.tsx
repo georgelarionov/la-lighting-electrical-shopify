@@ -3,6 +3,7 @@ import {Link, useFetcher} from 'react-router';
 import type {NavQuery} from 'storefrontapi.generated';
 import {Minus, Plus} from 'lucide-react';
 import {buildNav} from '~/lib/nav';
+import {ALS_HANDLE} from '~/lib/als';
 import {
   COMPANY_NAME,
   CONTACT,
@@ -37,6 +38,8 @@ export function Footer({
             items={[
               {label: 'Shop all lighting', to: '/collections'},
               ...categories.map((cat) => ({label: cat.title, to: cat.url})),
+              // The builder takes every card click; this keeps the PDP linked.
+              {label: 'ALS linear system', to: `/products/${ALS_HANDLE}`},
             ]}
           />
           <FooterColumn heading="For professionals" items={FOOTER_SERVICES} />
@@ -169,7 +172,14 @@ function FooterColumn({
 }
 
 /** Both forms use the existing action. The referral lead requests program details. */
-function Subscription({intent}: {intent: SubscribeResult['intent']}) {
+export function Subscription({
+  intent,
+  id = 'footer',
+}: {
+  intent: SubscribeResult['intent'];
+  /** Prefix for element ids — unique per form on the page. */
+  id?: string;
+}) {
   const fetcher = useFetcher<SubscribeResult>();
   const referral = intent === 'referral';
   const submitting = fetcher.state !== 'idle';
@@ -197,11 +207,11 @@ function Subscription({intent}: {intent: SubscribeResult['intent']}) {
     >
       <input type="hidden" name="intent" value={intent} />
       <div className="flex items-stretch gap-2 max-[362px]:flex-col">
-        <label htmlFor={`footer-${intent}`} className="sr-only">
+        <label htmlFor={`${id}-${intent}`} className="sr-only">
           {referral ? 'Email for referral details' : 'Email for the newsletter'}
         </label>
         <input
-          id={`footer-${intent}`}
+          id={`${id}-${intent}`}
           name="email"
           type="email"
           autoComplete="email"
@@ -210,7 +220,7 @@ function Subscription({intent}: {intent: SubscribeResult['intent']}) {
           readOnly={submitting}
           onChange={() => setEdited(true)}
           aria-invalid={Boolean(error)}
-          aria-describedby={error ? `footer-error-${intent}` : undefined}
+          aria-describedby={error ? `${id}-error-${intent}` : undefined}
           className="min-h-11 min-w-0 flex-1 rounded-sm border border-input bg-canvas px-3 type-body placeholder:text-ink-subtle"
         />
         <button
@@ -225,7 +235,7 @@ function Subscription({intent}: {intent: SubscribeResult['intent']}) {
       {error && (
         <p
           role="alert"
-          id={`footer-error-${intent}`}
+          id={`${id}-error-${intent}`}
           className="mt-2 type-caption text-destructive"
         >
           {error}

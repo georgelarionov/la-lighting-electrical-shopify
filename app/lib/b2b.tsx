@@ -65,7 +65,11 @@ export function b2bRule(
 }
 
 /** Unit price for a list price and a variant's raw `custom.b2b_prices` value. */
-export function b2bPrice(list: number, prices: unknown, b2b: B2B | null): number {
+export function b2bPrice(
+  list: number,
+  prices: unknown,
+  b2b: B2B | null,
+): number {
   const rule = b2b && b2bRule(asObject(prices), b2b);
   if (!rule) return list;
   if ('price' in rule) return Math.min(rule.price, list);
@@ -80,7 +84,9 @@ export function b2bMoney<T extends {amount: string}>(
   // Unchanged price → the same object, so callers comparing `amount` strings
   // ("99.0" vs "99") don't see a phantom discount.
   const amount = b2bPrice(Number(money.amount), prices, b2b);
-  return amount === Number(money.amount) ? money : {...money, amount: String(amount)};
+  return amount === Number(money.amount)
+    ? money
+    : {...money, amount: String(amount)};
 }
 
 /** The signed-in customer's B2B identity (null when signed out). */
@@ -91,7 +97,10 @@ export function useB2B(): B2B | null {
 /** "contractor pricing, 25% off list prices" — null when the customer is retail. */
 export function b2bLabel(b2b: B2B | null): string | null {
   if (!b2b || (!b2b.group && !b2b.pct)) return null;
-  return [b2b.group && `${b2b.group} pricing`, b2b.pct && `${b2b.pct}% off list prices`]
+  return [
+    b2b.group && `${b2b.group} pricing`,
+    b2b.pct && `${b2b.pct}% off list prices`,
+  ]
     .filter(Boolean)
     .join(', ');
 }
@@ -104,12 +113,13 @@ export function b2bLabel(b2b: B2B | null): string | null {
 export function B2BMoney({data, prices}: {data: MoneyV2; prices?: unknown}) {
   const b2b = useB2B();
   const discounted = b2bMoney(data, prices, b2b);
-  if (discounted.amount === data.amount) return <Money data={data} />;
+  // `as="span"`: Money defaults to a <div>, and prices sit inside <p>s.
+  if (discounted.amount === data.amount) return <Money as="span" data={data} />;
   return (
     <>
-      <Money data={discounted} />{' '}
+      <Money as="span" data={discounted} />{' '}
       <s className="font-normal opacity-60">
-        <Money data={data} />
+        <Money as="span" data={data} />
       </s>
     </>
   );

@@ -47,7 +47,9 @@ const COLLECTION_QUERY = `#graphql
       handle
       title
       description
+      descriptionHtml
       seo { title description }
+      image { url }
       products(first: 100, after: $after) {
         nodes { ...ProductItem }
         pageInfo { hasNextPage endCursor }

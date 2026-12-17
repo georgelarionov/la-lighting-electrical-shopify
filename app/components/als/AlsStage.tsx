@@ -25,6 +25,8 @@ type Solid = {
   faces: Face[];
   center: P3;
   diffuser?: P3[];
+  /** A connector block (its diffuser is a plus/L/T outline). */
+  node?: boolean;
   cables?: P3[];
   /** Uplight: a soft pool on the ceiling, wider than the section. */
   wash?: P3[];
@@ -154,11 +156,48 @@ function solidsOf(shape: ShapeSize): Solid[] {
   });
   for (const n of shape.nodes) {
     const h = NODE / 2;
+    // Connectors light too: the diffuser runs from each arm's joint through
+    // the center, so the line of light turns the corner without a dark block.
+    const arm = (dx: number, dy: number) =>
+      shape.segs.some(
+        (g) =>
+          (g.x1 === n.x &&
+            g.y1 === n.y &&
+            Math.sign(g.x2 - g.x1) === dx &&
+            Math.sign(g.y2 - g.y1) === dy) ||
+          (g.x2 === n.x &&
+            g.y2 === n.y &&
+            Math.sign(g.x1 - g.x2) === dx &&
+            Math.sign(g.y1 - g.y2) === dy),
+      );
+    const a = (W_PROF / 2) * 0.66;
+    const ext = (dx: number, dy: number) => (arm(dx, dy) ? h - 0.03 : a);
+    const [E, S, Wd, N] = [ext(1, 0), ext(0, 1), ext(-1, 0), ext(0, -1)];
+    const z = -0.013;
     out.push({
       key: `n${n.x},${n.y}`,
       part: `connector-${n.type}`,
+      node: true,
       faces: box(n.x - h, n.x + h, n.y - h, n.y + h, -0.012, H_PROF + 0.012),
       center: [n.x, n.y, H_PROF / 2],
+      diffuser: (
+        [
+          [a, -a],
+          [E, -a],
+          [E, a],
+          [a, a],
+          [a, S],
+          [-a, S],
+          [-a, a],
+          [-Wd, a],
+          [-Wd, -a],
+          [-a, -a],
+          [-a, -N],
+          [a, -N],
+        ] as const
+      ).map(([x, y]): P3 => [n.x + x, n.y + y, z]),
+      // Uplight from the connector: a small pool on the ceiling above it.
+      wash: band(true, n.x - 1.2, n.x + 1.2, n.y, 1.2),
     });
   }
   return out;
@@ -469,25 +508,25 @@ export function AlsStage({
             id="als-wash"
             cx={ceilC.x}
             cy={pr([cx, cy, 0]).y}
-            r={R * scale * 1.5}
+            r={R * scale * 1.9}
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0" stopColor={bloom} stopOpacity="0.16" />
+            <stop offset="0" stopColor={bloom} stopOpacity="0.13" />
             <stop offset="1" stopColor={bloom} stopOpacity="0" />
           </radialGradient>
           <radialGradient id="als-up">
-            <stop offset="0" stopColor={bloom} stopOpacity="0.85" />
-            <stop offset="0.55" stopColor={bloom} stopOpacity="0.3" />
+            <stop offset="0" stopColor={bloom} stopOpacity="0.8" />
+            <stop offset="0.6" stopColor={bloom} stopOpacity="0.32" />
             <stop offset="1" stopColor={bloom} stopOpacity="0" />
           </radialGradient>
           <filter id="als-b3" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="18" />
+            <feGaussianBlur stdDeviation="28" />
           </filter>
           <filter id="als-b1" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="5" />
+            <feGaussianBlur stdDeviation="9" />
           </filter>
           <filter id="als-b2" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="22" />
+            <feGaussianBlur stdDeviation="34" />
           </filter>
         </defs>
 
@@ -528,7 +567,7 @@ export function AlsStage({
             className="als-glow als-swap"
             style={{mixBlendMode: 'screen', opacity: upl}}
           >
-            <g filter="url(#als-b3)" opacity="0.6">
+            <g filter="url(#als-b3)" opacity="0.7">
               {solids.map(
                 (s) =>
                   s.wash && (
@@ -588,7 +627,7 @@ export function AlsStage({
                       points={poly(f.pts)}
                       style={{
                         fill:
-                          hl && !s.diffuser
+                          hl && (s.node || !s.diffuser)
                             ? '#3e6ae1'
                             : f.bottom
                               ? paint.bottom
@@ -600,17 +639,17 @@ export function AlsStage({
                       }}
                     />
                   ))}
-                {s.diffuser && (
+                {s.diffuser && !(hl && s.node) && (
                   <polygon points={poly(s.diffuser)} fill={paint.off} />
                 )}
-                {s.diffuser && lit && (
+                {s.diffuser && lit && !(hl && s.node) && (
                   <polygon
                     className="als-core"
                     points={poly(s.diffuser)}
                     style={{fill: core, opacity: down}}
                   />
                 )}
-                {hl && (
+                {hl && !s.node && (
                   <polygon
                     points={poly(s.faces[0].pts)}
                     fill="none"
@@ -630,7 +669,7 @@ export function AlsStage({
             className="als-glow als-swap"
             style={{mixBlendMode: 'screen', opacity: down}}
           >
-            <g filter="url(#als-b2)" opacity="0.55">
+            <g filter="url(#als-b2)" opacity="0.42">
               {solids.map(
                 (s) =>
                   s.diffuser && (
@@ -642,7 +681,7 @@ export function AlsStage({
                   ),
               )}
             </g>
-            <g filter="url(#als-b1)" opacity="0.85">
+            <g filter="url(#als-b1)" opacity="0.6">
               {solids.map(
                 (s) =>
                   s.diffuser && (
@@ -663,6 +702,11 @@ export function AlsStage({
           fontSize="13"
           textAnchor="middle"
           fill={`${fg}0.8)`}
+          // A halo keeps lengths readable over the uplight's ceiling wash.
+          stroke={lit ? 'rgba(12,12,14,0.6)' : 'rgba(255,255,255,0.85)'}
+          strokeWidth={3}
+          strokeLinejoin="round"
+          paintOrder="stroke"
           style={{fontFeatureSettings: '"tnum"'}}
         >
           {labels.map((l) => (

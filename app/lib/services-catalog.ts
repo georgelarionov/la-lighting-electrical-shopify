@@ -711,18 +711,19 @@ export const SERVICE_TABS: {id: 'All' | SvcCat; label: string}[] = [
 
 /**
  * Retired handles → where they live now (301 in `services.$handle`). Track and
- * linear are products (catalog), not services; the older 6-service handles were
+ * linear are products (catalog), not services — "X Track Lighting" goes to the
+ * Track Lighting category, not the catalog root; the older 6-service handles were
  * folded into the services above.
  */
 export const SERVICE_REDIRECTS: Record<string, string> = {
   'hospitality-architectural-lighting-installation': '/services/architectural-led-lighting',
   'office-linear': '/services/architectural-led-lighting',
   'retail-linear': '/services/architectural-led-lighting',
-  'residential-track': '/collections',
-  'horeca-track': '/collections',
-  'office-track': '/collections',
-  'retail-track': '/collections',
-  'museum-track': '/collections',
+  'residential-track': '/collections/track-lighting',
+  'horeca-track': '/collections/track-lighting',
+  'office-track': '/collections/track-lighting',
+  'retail-track': '/collections/track-lighting',
+  'museum-track': '/collections/track-lighting',
   installation: '/services/architectural-led-lighting',
   'electrical-installation': '/services/commercial-lighting',
   electrical: '/services',

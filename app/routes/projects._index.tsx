@@ -7,7 +7,6 @@ import {QuoteButton} from '~/components/QuoteButton';
 import {PageHeader} from '~/components/PageHeader';
 import {ProjectList} from '~/components/ProjectList';
 import {COMPANY_NAME} from '~/lib/site';
-import mezzanine from '~/assets/resort-3.jpg?url';
 
 export const meta: Route.MetaFunction = ({location}) =>
   seo({
@@ -42,7 +41,7 @@ export default function ProjectsIndex() {
         <label className="type-caption flex min-h-11 items-center justify-between gap-4 border-b border-hairline sm:hidden">
           Category
           <select
-            className="type-body h-11 min-w-0 text-right"
+            className="type-body h-11 min-w-0 pr-1 text-right"
             value={category}
             onChange={(event) => setCategory(event.currentTarget.value)}
           >
@@ -79,9 +78,9 @@ export default function ProjectsIndex() {
           >
             <div className="media-frame md:col-span-7">
               <img
-                src={mezzanine}
+                src={featured.image}
                 alt="Linear lighting over the staircase and mezzanine in Playa Vista"
-                fetchPriority="high"
+                loading="eager"
                 width={1600}
                 height={900}
                 className="w-full motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:group-hover:scale-[1.02]"
@@ -99,7 +98,9 @@ export default function ProjectsIndex() {
             </div>
           </Link>
         )}
-        <ProjectList projects={list} />
+        <div className={showFeature ? 'mt-14 md:mt-20' : 'mt-8'}>
+          <ProjectList projects={list} />
+        </div>
       </div>
     </>
   );

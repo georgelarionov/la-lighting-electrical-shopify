@@ -8,6 +8,9 @@ import heroImg from '~/assets/resort-6.jpg?url';
 import {cardImage} from '~/lib/catalog-media';
 import {ALS_HANDLE} from '~/lib/als';
 import {FTC_HANDLE} from '~/lib/ftc';
+import {HINT} from '~/lib/home-forms';
+import {createZohoLead} from '~/lib/zoho';
+import {SendFailed} from '~/components/sections/QuoteCta';
 
 export const meta: Route.MetaFunction = ({location}) => {
   return seo({
@@ -18,11 +21,21 @@ export const meta: Route.MetaFunction = ({location}) => {
   });
 };
 
-export async function action({request}: Route.ActionArgs) {
+export async function action({request, context}: Route.ActionArgs) {
   const fd = await request.formData();
-  const email = String(fd.get('email') || '');
-  const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  // ponytail: lead capture only — forward the brief to CRM/email later.
+  const field = (k: string) => String(fd.get(k) ?? '').trim();
+  const [name, email, phone] = [field('name'), field('email'), field('phone')];
+  if (name.length < 2 || !emailOk(email) || !phoneOk(phone)) return {ok: false};
+  const ok = await createZohoLead(context.env, {
+    name,
+    email,
+    phone,
+    source: 'Website — lighting calculator',
+    description: [
+      field('brief').slice(0, 4000),
+      `SMS consent: ${field('smsConsent') === 'yes' ? 'yes' : 'no'}`,
+    ].join('\n'),
+  });
   return {ok};
 }
 
@@ -91,7 +104,6 @@ export default function LightingDesignCalculator() {
   const [form, setForm] = useState({name: '', email: '', phone: ''});
   const [sms, setSms] = useState(false);
   const [touched, setTouched] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
   const lock = useRef(false);
   const goNext = () => {
     if (step < STEPS.length - 1) {
@@ -137,11 +149,27 @@ export default function LightingDesignCalculator() {
     setTouched(true);
     if (!formValid) return;
     void fetcher.submit(
-      {intent: 'lead', name: form.name, email: form.email, phone: form.phone, smsConsent: sms ? 'yes' : '', space: a.space, sqft: String(a.sqft)},
+      {
+        name: form.name,
+        email: form.email,
+        phone: form.phone,
+        smsConsent: sms ? 'yes' : '',
+        brief: [
+          `Space: ${a.space || '—'}`,
+          `Size: ${a.sqft} sq ft, ceiling ${a.ceiling}`,
+          `Goals: ${a.goals.join(', ') || '—'}`,
+          `Fixtures: ${a.fixtures.join(', ') || '—'}`,
+          `Services: ${a.services.join(', ') || '—'}`,
+          `Timeline: ${a.timeline || '—'}`,
+          `Estimate shown: ${est.fixtures} fixtures, ~${est.watts} W, USD ${est.low}–${est.high}`,
+        ].join('\n'),
+      },
       {method: 'post', action: '/lighting-calculator'},
     );
-    setSubmitted(true);
   };
+  const sending = fetcher.state !== 'idle';
+  const submitted = !sending && fetcher.data?.ok === true;
+  const failed = !sending && fetcher.data?.ok === false;
   const progress = ((step + 1) / STEPS.length) * 100;
   const cur = STEPS[step];
 
@@ -172,7 +200,7 @@ export default function LightingDesignCalculator() {
                 <span className="text-[13px] text-muted-foreground">Approximate area</span>
                 <span className="tnum font-heading text-[30px] leading-none">{a.sqft.toLocaleString()} <span className="text-[15px] text-muted-foreground">sq ft</span></span>
               </div>
-              <input type="range" min={200} max={10000} step={100} value={a.sqft} onChange={(e) => setA((p) => ({...p, sqft: parseInt(e.target.value)}))} className="mt-4 w-full accent-[var(--primary)]" />
+              <input type="range" aria-label="Approximate area" aria-valuetext={`${a.sqft.toLocaleString()} square feet`} min={200} max={10000} step={100} value={a.sqft} onChange={(e) => setA((p) => ({...p, sqft: parseInt(e.target.value)}))} className="mt-4 w-full accent-[var(--primary)]" />
               <div className="mt-1 flex justify-between text-[11px] text-muted-foreground"><span>200</span><span>10,000+</span></div>
             </div>
             <p className="fade-up mt-6 mb-2 text-[13px] font-medium" style={stag(1)}>Ceiling height</p>
@@ -240,9 +268,9 @@ export default function LightingDesignCalculator() {
               Approach: <span className="font-medium text-foreground">{est.rec}</span> · turnaround {est.turnaround}. Your exact plan is free.
             </p>
             <div className="mt-7 space-y-3">
-              <FormField label="Full name" value={form.name} onChange={(v) => setForm((f) => ({...f, name: v}))} delay={4} placeholder="Jane Doe" error={touched && form.name.trim().length <= 1 ? 'Please enter your name' : ''} />
-              <FormField label="Email" type="email" value={form.email} onChange={(v) => setForm((f) => ({...f, email: v}))} delay={5} placeholder="jane@company.com" error={touched && !emailOk(form.email) ? 'Enter a valid email' : ''} />
-              <FormField label="Phone" type="tel" value={form.phone} onChange={(v) => setForm((f) => ({...f, phone: v}))} delay={6} placeholder="(818) 555-0190" error={touched && !phoneOk(form.phone) ? 'Enter a valid phone number' : ''} />
+              <FormField label="Full name" value={form.name} onChange={(v) => setForm((f) => ({...f, name: v}))} delay={4} placeholder={HINT.name} error={touched && form.name.trim().length <= 1 ? 'Please enter your name' : ''} />
+              <FormField label="Email" type="email" value={form.email} onChange={(v) => setForm((f) => ({...f, email: v}))} delay={5} placeholder={HINT.email} error={touched && !emailOk(form.email) ? 'Enter a valid email' : ''} />
+              <FormField label="Phone" type="tel" value={form.phone} onChange={(v) => setForm((f) => ({...f, phone: v}))} delay={6} placeholder={HINT.phone} error={touched && !phoneOk(form.phone) ? 'Enter a valid phone number' : ''} />
               <div className="fade-up" style={stag(7)}>
                 <SmsConsent id="calc-sms" checked={sms} onCheckedChange={setSms} />
               </div>
@@ -264,9 +292,9 @@ export default function LightingDesignCalculator() {
           <div className="relative flex h-full flex-col justify-between p-10 xl:p-14">
             <div>
               <p className="type-eyebrow" style={{color: 'rgba(255,255,255,0.6)'}}>Lighting design calculator</p>
-              <h1 className="mt-3 max-w-sm text-balance font-heading text-[34px] leading-[1.08] xl:text-[38px]">{tidy('Your free lighting plan, in about a minute.')}</h1>
+              <h1 className="mt-3 max-w-sm text-balance font-heading text-[34px] leading-[1.08] xl:text-[38px]">{tidy('Request a free lighting plan in about a minute.')}</h1>
               <p className="mt-4 max-w-sm text-pretty text-[14.5px] leading-relaxed text-white/70">
-                {tidy('Answer a few questions and we’ll come back with a photometric layout, a fixture list and a fixed quote — at no cost.')}
+                {tidy('Answer a few questions and we’ll come back with a photometric layout, a fixture list and a fixed quote — free when we supply or install the fixtures.')}
               </p>
             </div>
             <div className="my-8 space-y-2.5">
@@ -289,6 +317,7 @@ export default function LightingDesignCalculator() {
           {!submitted ? (
             <div className="mx-auto my-auto flex w-full max-w-[580px] flex-col">
               <div className="mb-8">
+                <p className="type-eyebrow mb-4 text-muted-foreground lg:hidden">Free lighting plan</p>
                 <div className="mb-2 flex items-center justify-between text-[12px] text-muted-foreground">
                   <span>Step {step + 1} of {STEPS.length}</span>
                   <span className="tnum">{Math.round(progress)}%</span>
@@ -302,18 +331,18 @@ export default function LightingDesignCalculator() {
                 <h2 className="fade-up text-balance font-heading text-[26px] leading-[1.15] sm:text-[30px]">{tidy(cur.q)}</h2>
                 <p className="fade-up mt-2 text-pretty text-[14px] text-muted-foreground" style={{animationDelay: '70ms'}}>{tidy(cur.sub)}</p>
                 <div className="mt-7">{renderStep()}</div>
+                {failed && step === CONTACT_I && <SendFailed className="mt-5" />}
               </div>
 
               <div className="mt-7 flex items-center justify-between gap-4">
                 {step > 0 ? <button onClick={goBack} className="press inline-flex h-11 items-center gap-2 rounded-sm border border-border px-4 text-[13.5px] font-medium hover:border-foreground/40">Back</button> : <span />}
-                {step !== SPACE_I && step !== TIMELINE_I && (step === CONTACT_I ? <button onClick={submit} className="press inline-flex h-12 items-center gap-2 rounded-sm bg-primary px-6 text-[14px] font-medium text-primary-foreground hover:bg-primary/90">Get my free plan</button> : <button onClick={goNext} className="press inline-flex h-12 items-center gap-2 rounded-sm bg-primary px-6 text-[14px] font-medium text-primary-foreground hover:bg-primary/90">Continue</button>)}
+                {step !== SPACE_I && step !== TIMELINE_I && (step === CONTACT_I ? <button onClick={submit} disabled={sending} className="press inline-flex h-12 items-center gap-2 rounded-sm bg-primary px-6 text-[14px] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">{sending ? 'Sending…' : 'Get my free plan'}</button> : <button onClick={goNext} className="press inline-flex h-12 items-center gap-2 rounded-sm bg-primary px-6 text-[14px] font-medium text-primary-foreground hover:bg-primary/90">Continue</button>)}
               </div>
             </div>
           ) : (
             <div className="mx-auto my-auto w-full max-w-[580px]"><Success a={a} est={est} name={form.name} /></div>
           )}
-          <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-border pt-5 text-[12px] text-muted-foreground sm:flex-row">
-            <span>© 2026 {COMPANY_NAME} · C-10 Licensed</span>
+          <div className="mt-8 flex justify-center border-t border-border pt-5 text-[12px] text-muted-foreground sm:justify-end">
             <span className="flex items-center gap-1.5"><Lock className="h-3.5 w-3.5" /> Your details stay private — we only use them to send your plan.</span>
           </div>
         </main>
@@ -328,7 +357,7 @@ function SummaryRow({label, value}: {label: string; value: string}) {
   return (
     <div className={`flex items-center justify-between gap-4 border-b border-white/10 pb-2.5 text-[13px] motion-safe:transition-opacity motion-safe:duration-200 ${filled ? 'opacity-100' : 'opacity-85'}`}>
       <span className="flex items-center gap-2 text-white/80">
-        <span className={`grid h-4 w-4 place-items-center rounded-full ${filled ? 'bg-primary text-white' : 'border border-white/25'}`}>{filled && <Check className="motion-safe:animate-enter h-2.5 w-2.5" />}</span>
+        <span className={`grid h-4 w-4 place-items-center rounded-full ${filled ? 'bg-white text-ink' : 'border border-white/25'}`}>{filled && <Check className="motion-safe:animate-enter h-2.5 w-2.5" />}</span>
         {label}
       </span>
       <span className="truncate text-right font-medium text-white">{value || '—'}</span>
@@ -337,7 +366,7 @@ function SummaryRow({label, value}: {label: string; value: string}) {
 }
 function Choice({label, on, onClick, delay = 0}: {label: string; on: boolean; onClick: () => void; delay?: number}) {
   return (
-    <button onClick={onClick} style={stag(delay)} className={`press fade-up min-h-11 inline-flex items-center gap-2 rounded-sm border px-3.5 py-2.5 text-[13.5px] ${on ? 'border-foreground bg-foreground text-background' : 'border-border hover:border-foreground/40'}`}>
+    <button type="button" aria-pressed={on} onClick={onClick} style={stag(delay)} className={`press fade-up min-h-11 inline-flex items-center gap-2 rounded-sm border px-3.5 py-2.5 text-[13.5px] ${on ? 'border-foreground bg-foreground text-background' : 'border-border hover:border-foreground/40'}`}>
       {on && <Check className="h-3.5 w-3.5" />}{label}
     </button>
   );
@@ -359,7 +388,7 @@ function Success({a, est, name}: {a: Answers; est: {fixtures: number; rec: strin
       </span>
       <h2 className="fade-up mt-7 font-heading text-[30px] leading-[1.1]" style={stag(1)}>Your plan request is in{name ? `, ${name.split(' ')[0]}` : ''}.</h2>
       <p className="fade-up mt-3 max-w-sm text-[15px] leading-relaxed text-muted-foreground" style={stag(2)}>
-        A lighting specialist will email and call within one business day with your photometric layout, fixture list and a fixed quote.
+        A lighting specialist will call or email within one business day to confirm the details. Most plans are ready in a few business days.
       </p>
       <div className="fade-up mt-8 w-full rounded-lg border border-border bg-parchment p-5 text-left" style={stag(3)}>
         <p className="text-[12px] uppercase tracking-wide text-muted-foreground">Your brief</p>

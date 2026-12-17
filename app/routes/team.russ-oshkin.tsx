@@ -67,7 +67,7 @@ export default function RussOshkin() {
             <p className="type-eyebrow text-ink-subtle">The team</p>
             <h1 className="type-hero mt-3 text-ink">{NAME}</h1>
             <p className="type-lead mt-4 text-ink-muted">
-              {ROLE}, {COMPANY_NAME} · C-10 licensed · in the trade since 2004
+              {ROLE}, {COMPANY_NAME} · C‑10 licensed · in the trade since 2004
             </p>
 
             <div className="mt-8 flex flex-col gap-4 type-body text-ink-muted">

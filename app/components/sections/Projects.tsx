@@ -8,8 +8,8 @@ export function Projects() {
   return (
     <section id="projects" className="container-page pb-section">
       <div className="mb-5 flex items-center justify-between gap-5 md:mb-7">
-        <h2 className="type-display">Commercial projects</h2>
-        <Link to="/projects" className="link-line hidden sm:inline-flex">
+        <h2 className="type-display">Recent work</h2>
+        <Link to="/projects" className="link-line">
           All projects
         </Link>
       </div>
