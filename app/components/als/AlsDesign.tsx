@@ -17,7 +17,9 @@ import {
   VARIANT_FRAME,
   clampSide,
   partsOf,
+  sizeLabel,
   split,
+  totalFt,
   type Part,
   type ShapeSize,
 } from '~/lib/als';
@@ -69,7 +71,6 @@ const partKey = (p: Part) =>
 const partName = (p: Part) =>
   p.kind === 'section' ? `ALS section, ${p.size}` : `${p.type} connector`;
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-const sizeLabel = (s: ShapeSize) => s.label.replace('about ', '≈ ');
 /** How one side is built: "8 + 2 ft", or per arm for the T's bar. */
 function sideNote(ft: number, arms?: boolean) {
   const pcs = split(arms ? ft / 2 : ft);
@@ -199,7 +200,8 @@ export function AlsDesign({
     return {
       lm: secs.reduce((t, p) => t + num(OUTPUT[p.size].lm) * p.qty, 0),
       w: secs.reduce((t, p) => t + num(OUTPUT[p.size].w) * p.qty, 0),
-      ft: secs.reduce((t, p) => t + num(p.size) * p.qty, 0),
+      // Sections plus 0.5 ft per connector.
+      ft: totalFt(size),
     };
   }, [size]);
   // Parts are ordered longest first. The old macro frames crop the housing.
@@ -587,7 +589,7 @@ export function AlsDesign({
               ))}
               <p className="type-caption text-ink-subtle">
                 We calculate the fewest sections and add the required
-                connectors.
+                connectors. Each connector adds 0.5 ft to the run.
               </p>
             </div>
           ),

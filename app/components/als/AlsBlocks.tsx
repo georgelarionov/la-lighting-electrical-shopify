@@ -2,8 +2,11 @@ import {Link} from 'react-router';
 import {Minus, Plus, RectangleHorizontal} from 'lucide-react';
 import {cn} from '~/lib/utils';
 import {
+  CONNECTOR_FT,
   CONNECTORS,
   partsOf,
+  sizeLabel,
+  spread,
   type ConnectorType,
   type ShapeSize,
 } from '~/lib/als';
@@ -178,7 +181,18 @@ export function ConnectorGlyph({
           }
         />
       ))}
-      <rect x={-5} y={-5} width={10} height={10} fill="var(--ink-muted-48)" />
+      {/* The connector is the profile itself: only a hairline where it meets each section. */}
+      {ARMS[type].map(([dx, dy]) => (
+        <line
+          key={`s${dx}${dy}`}
+          x1={dx * 6 - dy * 3.5}
+          y1={dy * 6 + dx * 3.5}
+          x2={dx * 6 + dy * 3.5}
+          y2={dy * 6 - dx * 3.5}
+          stroke={white ? 'var(--ink)' : 'var(--canvas)'}
+          strokeWidth={1}
+        />
+      ))}
     </svg>
   );
 }
@@ -187,7 +201,7 @@ export function ConnectorGlyph({
 const S = 22; // px per foot — one scale for every shape (creative §2.2)
 const PAD = 34;
 const T_BAR = 8;
-const NODE = 12;
+const ARM = (CONNECTOR_FT / 2) * S; // a connector's reach along each arm, px
 
 export function ShapeDiagram({
   shape,
@@ -200,8 +214,11 @@ export function ShapeDiagram({
   finish: string;
   className?: string;
 }) {
-  const xs = shape.segs.flatMap((g) => [g.x1, g.x2]);
-  const ys = shape.segs.flatMap((g) => [g.y1, g.y2]);
+  // Drawn as built: each connector adds its 0.5 ft and butts the sections
+  // with a hairline, at the profile's own width.
+  const {segs, nodes} = spread(shape);
+  const xs = segs.flatMap((g) => [g.x1, g.x2]);
+  const ys = segs.flatMap((g) => [g.y1, g.y2]);
   const [minX, maxX, minY, maxY] = [
     Math.min(...xs),
     Math.max(...xs),
@@ -213,14 +230,13 @@ export function ShapeDiagram({
   const px = (x: number) => (x - minX) * S + PAD;
   const py = (y: number) => (y - minY) * S + PAD;
   const isNode = (x: number, y: number) =>
-    shape.nodes.some((n) => n.x === x && n.y === y);
+    nodes.some((n) => n.x === x && n.y === y);
   const white = finish === 'White';
-  const trim = NODE / 2 + 2;
+  const trim = ARM + 0.5;
   // A straight joint (two sections end to end) reads as a hairline gap.
   const ends = (x: number, y: number) =>
-    shape.segs.filter(
-      (g) => (g.x1 === x && g.y1 === y) || (g.x2 === x && g.y2 === y),
-    ).length;
+    segs.filter((g) => (g.x1 === x && g.y1 === y) || (g.x2 === x && g.y2 === y))
+      .length;
   const trimAt = (x: number, y: number) =>
     isNode(x, y) ? trim : ends(x, y) > 1 ? 1 : 0;
   const parts = partsOf(shape);
@@ -230,7 +246,7 @@ export function ShapeDiagram({
         ? `${p.qty} × ${p.size} section`
         : `${p.qty} × ${p.type} connector`,
     )
-    .join(', ')}, ${shape.label}.`;
+    .join(', ')}, ${sizeLabel(shape)}.`;
 
   return (
     <svg
@@ -241,7 +257,7 @@ export function ShapeDiagram({
       className={cn('h-auto max-w-full', className)}
     >
       <title>{desc}</title>
-      {shape.segs.map((g) => {
+      {segs.map((g) => {
         const horiz = g.y1 === g.y2;
         const a = horiz ? Math.min(g.x1, g.x2) : Math.min(g.y1, g.y2);
         const b = horiz ? Math.max(g.x1, g.x2) : Math.max(g.y1, g.y2);
@@ -282,21 +298,53 @@ export function ShapeDiagram({
               fill="var(--ink-muted-80)"
               style={{fontVariantNumeric: 'tabular-nums'}}
             >
-              {b - a} ft
+              {g.ft} ft
             </text>
           </g>
         );
       })}
-      {shape.nodes.map((n) => (
-        <rect
-          key={`${n.x},${n.y}`}
-          x={px(n.x) - NODE / 2}
-          y={py(n.y) - NODE / 2}
-          width={NODE}
-          height={NODE}
-          fill="var(--ink-muted-48)"
-        />
-      ))}
+      {nodes.map((n) => {
+        const w = T_BAR / 2;
+        const has = (dx: number, dy: number) =>
+          segs.some(
+            (g) =>
+              (g.x1 === n.x &&
+                g.y1 === n.y &&
+                Math.sign(g.x2 - g.x1) === dx &&
+                Math.sign(g.y2 - g.y1) === dy) ||
+              (g.x2 === n.x &&
+                g.y2 === n.y &&
+                Math.sign(g.x1 - g.x2) === dx &&
+                Math.sign(g.y1 - g.y2) === dy),
+          );
+        const r = (dx: number, dy: number) => (has(dx, dy) ? ARM - 0.5 : w);
+        const [E, So, Wd, N] = [r(1, 0), r(0, 1), r(-1, 0), r(0, -1)];
+        const pts = [
+          [w, -w],
+          [E, -w],
+          [E, w],
+          [w, w],
+          [w, So],
+          [-w, So],
+          [-w, w],
+          [-Wd, w],
+          [-Wd, -w],
+          [-w, -w],
+          [-w, -N],
+          [w, -N],
+        ]
+          .map(([x, y]) => `${px(n.x) + x},${py(n.y) + y}`)
+          .join(' ');
+        return (
+          <polygon
+            key={`${n.x},${n.y}`}
+            points={pts}
+            fill={white ? 'var(--canvas)' : 'var(--ink)'}
+            stroke={white ? 'var(--ink)' : 'none'}
+            strokeWidth={1}
+          />
+        );
+      })}
     </svg>
   );
 }

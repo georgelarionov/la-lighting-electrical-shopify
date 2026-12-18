@@ -79,12 +79,14 @@ export function frameIndex(url: string): number {
 
 /* ------------------------------- connectors ------------------------------- */
 export const CONNECTORS = {
-  L: {handle: 'l-connector-als-system', blurb: 'Joins 2 sections at a corner'},
-  T: {handle: 't-connector-als-system', blurb: 'Joins 3 sections in a T'},
-  X: {handle: 'x-connector-als-system', blurb: 'Joins 4 sections in a cross'},
-  Y: {handle: 'y-connector-als-system', blurb: 'Joins 3 sections in a Y'},
+  L: {handle: 'l-connector-als-system', blurb: 'Joins 2 sections at a corner · adds 0.5 ft'},
+  T: {handle: 't-connector-als-system', blurb: 'Joins 3 sections in a T · adds 0.5 ft'},
+  X: {handle: 'x-connector-als-system', blurb: 'Joins 4 sections in a cross · adds 0.5 ft'},
+  Y: {handle: 'y-connector-als-system', blurb: 'Joins 3 sections in a Y · adds 0.5 ft'},
 } as const;
 export type ConnectorType = keyof typeof CONNECTORS;
+/** Each connector adds 0.5 ft to the run it sits on (owner 2026-12-18). */
+export const CONNECTOR_FT = 0.5;
 
 /* --------------------------------- shapes --------------------------------- */
 // Plan-view geometry in feet. Parts are derived from the geometry, so the
@@ -178,6 +180,48 @@ export function clampSide(ft: number, s: Side) {
   return Math.min(MAX_RUN - (MAX_RUN % s.step), Math.max(s.min, Number.isFinite(n) ? n : s.min));
 }
 
+/**
+ * The layout as built: the 2 ft plan opened up so each connector gets its
+ * 0.5 ft, centered on its own grid line; everything past that line moves out
+ * by 0.5 ft. `ft` keeps each section's nominal length for labels.
+ *
+ * ponytail: per grid line, not per run. In a custom layout, a straight joint
+ * that shares a line with a connector elsewhere draws 0.5 ft long. Exact
+ * needs a per-run layout solve.
+ */
+export function spread(s: ShapeSize) {
+  const cols = [...new Set(s.nodes.map((n) => n.x))];
+  const rows = [...new Set(s.nodes.map((n) => n.y))];
+  const at = (v: number, lines: number[]) =>
+    v + CONNECTOR_FT * lines.filter((l) => l < v).length + (lines.includes(v) ? CONNECTOR_FT / 2 : 0);
+  return {
+    segs: s.segs.map((g) => ({
+      x1: at(g.x1, cols),
+      y1: at(g.y1, rows),
+      x2: at(g.x2, cols),
+      y2: at(g.y2, rows),
+      ft: Math.abs(g.x2 - g.x1) + Math.abs(g.y2 - g.y1),
+    })),
+    nodes: s.nodes.map((n) => ({...n, x: at(n.x, cols), y: at(n.y, rows)})),
+  };
+}
+
+/** Size with the connectors in, to the nearest 0.5 ft: "8 ft", "≈ 8.5 × 4.5 ft". */
+export function sizeLabel(s: ShapeSize) {
+  const {segs} = spread(s);
+  if (!segs.length) return s.label;
+  const span = (k: 'x' | 'y') => {
+    const v = segs.flatMap((g) => [g[`${k}1`], g[`${k}2`]]);
+    return Math.round((Math.max(...v) - Math.min(...v)) * 2) / 2;
+  };
+  const [w, h] = [span('x'), span('y')];
+  return w && h ? `≈ ${w} × ${h} ft` : `${w || h} ft`;
+}
+
+/** Light-line length: sections plus 0.5 ft per connector. */
+export const totalFt = (s: ShapeSize) =>
+  s.segs.reduce((t, g) => t + Math.abs(g.x2 - g.x1) + Math.abs(g.y2 - g.y1), 0) + CONNECTOR_FT * s.nodes.length;
+
 /** Straight joints (section to section, coupler in the box): shared ends that aren't connectors. */
 export function jointsOf(s: ShapeSize) {
   const ends = new Map<string, number>();
@@ -249,7 +293,7 @@ export const SPEC_OVERRIDES: Record<string, string | null> = {
 };
 export const SPEC_EXTRA = [
   {label: 'Lengths', value: '2 ft, 4 ft, 8 ft (nominal)'},
-  {label: 'Connectors', value: 'L, T, X, Y · $99 each · Black or White'},
+  {label: 'Connectors', value: 'L, T, X, Y · $99 each · Black or White · each adds 0.5 ft'},
   {label: 'Use', value: 'Indoor use only'},
 ];
 
@@ -261,7 +305,7 @@ export const FAQS = [
   {
     question: 'How do sections connect?',
     answer:
-      'Corners and branches take L, T, X and Y connectors, $99 each, sold separately. Pick a layout in Build a shape to see which ones you need. Sections join end to end with the coupler in the box, so a longer straight run needs no extra parts.',
+      'Corners and branches take L, T, X and Y connectors, $99 each, sold separately. Each connector adds 0.5 ft to the run. Pick a layout in Build a shape to see which ones you need. Sections join end to end with the coupler in the box, so a longer straight run needs no extra parts.',
   },
   {
     question: 'How fast will it ship?',

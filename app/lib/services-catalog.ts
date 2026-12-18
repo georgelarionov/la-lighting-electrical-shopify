@@ -6,23 +6,24 @@
  * Copy follows the owner's services brief (LALE_Website_Electrical_Services_EN.pdf)
  * and starting prices from the owner's flyer (2026-12). `lighting-design` has no
  * `detail`: it keeps its own bespoke page in `routes/services.$handle.tsx`.
+ * Imagery in `app/assets/svc/` is generated illustration, not our installs.
  */
-import design from '~/assets/svc-studio/design.jpg?url';
-import ceilingLight from '~/assets/svc-studio/ceiling-light.jpg?url';
-import ceilingFan from '~/assets/svc-studio/ceiling-fan.jpg?url';
-import outdoor from '~/assets/svc-studio/outdoor.jpg?url';
-import recessed from '~/assets/svc-studio/recessed.jpg?url';
-import architectural from '~/assets/svc-studio/architectural.jpg?url';
-import commercial from '~/assets/svc-studio/commercial.jpg?url';
-import panel from '~/assets/svc-studio/panel.jpg?url';
-import subpanel from '~/assets/svc-studio/subpanel.jpg?url';
-import ev from '~/assets/svc-studio/ev.jpg?url';
-import circuits from '~/assets/svc-studio/circuits.jpg?url';
-import wiring from '~/assets/svc-studio/wiring.jpg?url';
-import troubleshooting from '~/assets/svc-studio/troubleshooting.jpg?url';
-import outlets from '~/assets/svc-studio/outlets.jpg?url';
-import grounding from '~/assets/svc-studio/grounding.jpg?url';
-import permits from '~/assets/svc-studio/permits.jpg?url';
+import design from '~/assets/mp/svc-design.jpg?url';
+import ceilingLight from '~/assets/svc/ceiling-light.jpg?url';
+import ceilingFan from '~/assets/svc/ceiling-fan.jpg?url';
+import outdoor from '~/assets/svc/outdoor-lighting.jpg?url';
+import recessed from '~/assets/svc/recessed-lighting.jpg?url';
+import architectural from '~/assets/svc/architectural-led.jpg?url';
+import commercial from '~/assets/svc/commercial-lighting.jpg?url';
+import panel from '~/assets/svc/panel-upgrade.jpg?url';
+import subpanel from '~/assets/svc/subpanel.jpg?url';
+import ev from '~/assets/svc/ev-charger.jpg?url';
+import circuits from '~/assets/svc/dedicated-circuits.jpg?url';
+import wiring from '~/assets/svc/wiring-rewiring.jpg?url';
+import troubleshooting from '~/assets/svc/troubleshooting.jpg?url';
+import outlets from '~/assets/svc/outlets-switches.jpg?url';
+import grounding from '~/assets/svc/grounding-surge.jpg?url';
+import permits from '~/assets/svc/permits.jpg?url';
 
 export type SvcCat = 'Lighting' | 'Power' | 'Repairs';
 

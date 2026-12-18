@@ -19,15 +19,15 @@ export function ServiceCard({
           'max-sm:grid max-sm:grid-cols-[5rem_1fr] max-sm:items-center max-sm:gap-x-4',
       )}
     >
-      <div className="media-frame row-span-2 aspect-square w-full bg-tile md:max-h-[44svh]">
+      <div className="media-frame row-span-2 aspect-3/2 w-full bg-tile md:max-h-[44svh]">
         <img
           alt=""
           src={service.img}
-          width={1200}
-          height={1200}
+          width={1280}
+          height={853}
           loading="lazy"
           decoding="async"
-          className="size-full object-contain p-[6%] motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:group-hover:scale-105 motion-safe:group-focus-visible:scale-105 motion-safe:group-active:scale-98"
+          className="size-full object-cover motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:group-hover:scale-105 motion-safe:group-focus-visible:scale-105 motion-safe:group-active:scale-98"
         />
       </div>
       <h3

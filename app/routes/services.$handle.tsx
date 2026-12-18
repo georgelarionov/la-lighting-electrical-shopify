@@ -16,11 +16,11 @@ import {
   type ServiceDetail,
 } from '~/lib/services-catalog';
 import {COMPANY_NAME, CONTACT} from '~/lib/site';
-import track from '~/assets/catalog/led-track-light.jpg?url';
-import linear from '~/assets/catalog/led-linear-panel-pendant-light.jpg?url';
-import residential from '~/assets/svc-studio/ceiling-light.jpg?url';
-import commercial from '~/assets/svc-studio/commercial.jpg?url';
-import recessed from '~/assets/svc-studio/recessed.jpg?url';
+import linear from '~/assets/mp/svc-linear.jpg?url';
+import track from '~/assets/mp/svc-track.jpg?url';
+import hospitality from '~/assets/project-6.jpg?url';
+import residential from '~/assets/mp/svc-design-hero.jpg?url';
+import gallery from '~/assets/mp/svc-museum.jpg?url';
 
 export const meta: Route.MetaFunction = ({data, location}) => {
   if (!data?.service)
@@ -164,10 +164,10 @@ function ServicePage({service}: {service: ServiceEntry}) {
           <img
             src={service.img}
             alt={service.name}
-            width={1200}
-            height={1200}
+            width={1280}
+            height={853}
             fetchPriority="high"
-            className="size-full object-contain p-[5%]"
+            className="size-full object-cover"
           />
         </div>
       </section>
@@ -364,7 +364,7 @@ const APPLICATIONS = [
   },
   {
     id: 'Hospitality',
-    img: commercial,
+    img: hospitality,
     body: 'Plan separate lighting controls for dining and service areas.',
   },
   {
@@ -374,7 +374,7 @@ const APPLICATIONS = [
   },
   {
     id: 'Gallery',
-    img: recessed,
+    img: gallery,
     body: 'Plan beam angles around the artwork and check light levels on each wall.',
   },
 ];
@@ -471,7 +471,7 @@ function LightingDesign() {
             src={APPLICATIONS[app].img}
             alt=""
             loading="lazy"
-            className="size-full object-contain p-[6%] motion-safe:animate-enter"
+            className="size-full object-cover motion-safe:animate-enter"
           />
         </div>
       </section>

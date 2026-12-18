@@ -102,6 +102,10 @@ const MODES: Array<{id: Mode; label: string; hint: string; Icon: typeof Sun}> =
     {id: 'night', label: 'Night', hint: 'About 1 min', Icon: Moon},
     {id: 'both', label: 'Day + night', hint: 'About 2 min', Icon: SunMoon},
   ];
+/** Measured 2026-12-18: 50–85 s per view; the slowest seen were 2–3 min. */
+const TYPICAL_S = 70;
+/** Past this a view is stopped, refunded and offered again. */
+const VIEW_DEADLINE = 4 * 60_000;
 
 export default function Visualizer() {
   const {
@@ -247,6 +251,7 @@ export default function Visualizer() {
       return;
     }
     if (!lead) setLead(form);
+    let jobId = res.id ?? '';
     const first: Variant = mode === 'night' ? 'night' : 'day';
     let current: Result = {handle: product.handle, mode};
     setResult(null);
@@ -256,26 +261,28 @@ export default function Visualizer() {
     if (window.matchMedia('(max-width: 1023px)').matches) {
       stageRef.current?.scrollIntoView({block: 'start'});
     }
-    const started = Date.now();
+    let since = Date.now();
     let failedPolls = 0;
-    while (run.current === id && Date.now() - started < 8 * 60_000) {
+    while (run.current === id && Date.now() - since < VIEW_DEADLINE) {
       await new Promise((r) => setTimeout(r, 3000));
       if (run.current !== id) return;
-      const p = await post({intent: 'poll'});
+      const p = await post({intent: 'poll', job: jobId});
       if (run.current !== id) return;
       // Polling reads the existing job. A retry must never send the lead twice.
-      if (!p && ++failedPolls < 3) continue;
+      if (!p && ++failedPolls < 5) continue;
       if (p && 'status' in p && p.status === 'pending') {
         failedPolls = 0;
         continue;
       }
       if (p && 'status' in p && p.status === 'partial') {
         failedPolls = 0;
+        jobId = p.id;
+        since = Date.now();
         current = {...current, day: toObjectUrl(p.image)};
         setResult(current);
         setLeft((n) => Math.max(0, n - 1));
         setView('day');
-        setJob({s: 'running', since: Date.now(), variant: 'night'});
+        setJob({s: 'running', since, variant: 'night'});
         continue;
       }
       if (p && 'status' in p && p.status === 'done') {
@@ -289,8 +296,15 @@ export default function Visualizer() {
       }
       return;
     }
-    if (run.current === id)
-      setJob({s: 'failed', message: 'That took too long. Try again.'});
+    if (run.current !== id) return;
+    // Stop the job so a late result can't land, and give the click back.
+    void post({intent: 'cancel', job: jobId});
+    setJob({
+      s: 'failed',
+      message: current.day
+        ? 'The night view is taking much longer than usual, so we stopped it. Your day view is ready.'
+        : 'This is taking much longer than usual, so we stopped it. It didn’t count — try again.',
+    });
   }
 
   const title = [
@@ -405,7 +419,7 @@ export default function Visualizer() {
           </p>
         )}
         {photo && !shown && check.s === 'ok' && (
-          <div className="type-caption hidden lg:flex items-center justify-between gap-4 text-ink-muted">
+          <div className="type-caption mt-3 hidden lg:flex items-center justify-between gap-4 text-ink-muted">
             <span className="inline-flex items-center gap-2">
               <Check size={16} aria-hidden />
               Photo checked
@@ -833,7 +847,9 @@ export default function Visualizer() {
                           </span>
                         </label>
                         {errors?.consent && !consent && (
-                          <ErrorMessage message={errors.consent} />
+                          <span className="type-fine" role="alert">
+                            {errors.consent}
+                          </span>
                         )}
                         <details className="group">
                           <summary className="type-caption flex items-center min-h-11 cursor-pointer gap-2 text-ink-muted hover:text-ink">
@@ -875,6 +891,8 @@ export default function Visualizer() {
                             />
                             Starting preview…
                           </>
+                        ) : job.s === 'failed' ? (
+                          'Try again'
                         ) : (
                           'Create preview'
                         )}
@@ -925,8 +943,9 @@ function RenderLoader({since, variant}: {since: number; variant: Variant}) {
     return () => clearInterval(timer);
   }, []);
   const seconds = Math.max(0, Math.floor((now - since) / 1000));
+  const slow = seconds > TYPICAL_S;
   return (
-    <div className="my-5 space-y-2">
+    <div className="my-5 space-y-3">
       <div className="type-body-strong flex items-center gap-3">
         <Loader2 size={20} aria-hidden className="motion-safe:animate-spin" />
         <span role="status">Creating the {variant} view…</span>
@@ -934,8 +953,20 @@ function RenderLoader({since, variant}: {since: number; variant: Variant}) {
           {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
         </span>
       </div>
+      {/* ponytail: time-based estimate, not real progress — OpenAI reports none. */}
+      <div className="h-1 overflow-hidden rounded-sm bg-tile" aria-hidden>
+        <div
+          className={cn(
+            'h-full bg-ink motion-safe:transition-[width] motion-safe:duration-1000 motion-safe:ease-linear',
+            slow && 'motion-safe:animate-pulse',
+          )}
+          style={{width: `${Math.min(95, (seconds / TYPICAL_S) * 95)}%`}}
+        />
+      </div>
       <p className="type-caption text-ink-muted">
-        Keep this tab open. Each view takes about a minute.
+        {slow
+          ? 'Taking longer than usual. It can take up to 3 minutes when it’s busy.'
+          : 'Usually about a minute. Keep this tab open.'}
       </p>
     </div>
   );

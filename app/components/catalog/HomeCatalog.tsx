@@ -10,21 +10,26 @@ import {ProductGrid} from './ProductGrid';
 export function CategoryStrip() {
   const categories = buildNav(useRouteLoaderData<RootLoader>('root')?.nav);
   if (!categories.length) return null;
+  // Close the last row of three with an "all" tile, which then carries the
+  // header's "View all" link.
+  const all = categories.length % 3 !== 0;
 
   return (
     <section
       id="categories"
-      className="container-page py-6 md:grid md:grid-cols-4 md:items-center md:gap-6 md:pt-8 md:pb-4"
+      className="container-page py-6 md:grid md:grid-cols-4 md:items-start md:gap-6 md:pt-8 md:pb-4"
       aria-labelledby="category-title"
     >
       <div className="mb-3 flex items-center justify-between gap-x-3 md:mb-0 md:block">
         <h2 id="category-title" className="type-display-sm">
           Shop by category
         </h2>
-        <Link to="/collections" className="link-line md:mt-2">
-          <span className="md:hidden">View all</span>
-          <span className="hidden md:inline">View all lighting</span>
-        </Link>
+        {!all && (
+          <Link to="/collections" className="link-line md:mt-2">
+            <span className="md:hidden">View all</span>
+            <span className="hidden md:inline">View all lighting</span>
+          </Link>
+        )}
       </div>
       <ul className="grid grid-cols-3 gap-3 md:col-span-3 md:gap-6">
         {categories.map((category) => (
@@ -51,6 +56,24 @@ export function CategoryStrip() {
             </Link>
           </li>
         ))}
+        {all && (
+          <li className="min-w-0">
+            <Link
+              to="/collections"
+              prefetch="intent"
+              className="press group block rounded-lg focus-visible:-outline-offset-2"
+            >
+              <div className="category-stage media-frame grid place-items-center">
+                <span className="type-body text-ink-muted group-hover:text-ink">
+                  View all
+                </span>
+              </div>
+              <h3 className="type-caption mt-3 text-ink underline-offset-4 group-hover:underline md:text-body xl:text-lead">
+                All lighting
+              </h3>
+            </Link>
+          </li>
+        )}
       </ul>
     </section>
   );

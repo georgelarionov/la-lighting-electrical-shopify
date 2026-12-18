@@ -12,9 +12,11 @@ import {createZohoLead} from '~/lib/zoho';
  *                cannot skip the check and render a selfie on our bill).
  * - `generate` — first time: validates name/email/phone, sends the lead to
  *                Zoho, THEN starts the render. Later renders reuse the lead.
- * - `poll`     — the render runs as a background OpenAI response (~60–90 s),
- *                so no request here lives longer than a few seconds — Oxygen
- *                cuts long requests. The session pins which job may be read.
+ * - `poll`     — the render runs as a background OpenAI response (~50–90 s,
+ *                sometimes 3 min), so no request here lives longer than a few
+ *                seconds — Oxygen cuts long requests. The session pins which
+ *                job may be read, and the client names the job it waits for.
+ * - `cancel`   — the client gave up waiting: stop the job, refund the click.
  *
  * Mode `both` renders day first, then edits THAT image to night (not the
  * original photo), so both pictures show the same fixtures in the same places.
@@ -53,8 +55,8 @@ export type VisualizeResult =
       errors?: Partial<Record<'name' | 'email' | 'phone' | 'consent', string>>;
     }
   | {status: 'pending'}
-  /** Day is ready, night is now rendering — keep polling. */
-  | {status: 'partial'; image: string; variant: 'day'}
+  /** Day is ready, night is now rendering — keep polling job `id`. */
+  | {status: 'partial'; image: string; variant: 'day'; id: string}
   | {status: 'done'; image: string; variant: Variant; left: number}
   | {status: 'failed'; message: string};
 
@@ -70,22 +72,38 @@ export async function action({request, context}: Route.ActionArgs) {
   const intent = fd.get('intent');
   const viz: Viz = session.get('viz') ?? {};
 
-  if (intent === 'poll') {
-    if (!viz.job) return fail('That render expired. Start it again.', 400);
+  const idle = {job: undefined, next: undefined, afterDay: undefined};
+  // Nothing came out of this click → it doesn't count. A failed night pass
+  // after a good day render still counts: they got the day.
+  const refund = () =>
+    session.set('viz', {
+      ...viz,
+      ...idle,
+      used: (viz.used ?? 1) - (viz.afterDay ? 0 : 1),
+    });
+
+  if (intent === 'poll' || intent === 'cancel') {
+    // A poll from an older render (another tab, a stale loop) must not read
+    // or end the current job.
+    if (!viz.job || fd.get('job') !== viz.job)
+      return fail('That render expired. Start it again.', 400);
+    if (intent === 'cancel') {
+      await openai(env, `${OPENAI}/${viz.job}/cancel`, {});
+      refund();
+      return Response.json({ok: true} satisfies VisualizeResult);
+    }
     const res = await openai(env, `${OPENAI}/${viz.job}`);
-    if (res?.status === 'queued' || res?.status === 'in_progress') {
+    // ponytail: an upstream hiccup (5xx, 429, network) is not a failed render —
+    // keep waiting. The client's per-view deadline ends a job that never answers.
+    if (!res || res.status === 'queued' || res.status === 'in_progress') {
       return Response.json({status: 'pending'} satisfies VisualizeResult);
     }
-    const image = res?.output?.find(
+    const image = res.output?.find(
       (o) => o.type === 'image_generation_call',
     )?.result;
-    const idle = {job: undefined, next: undefined, afterDay: undefined};
     if (!image) {
-      console.error('[visualize] render failed', res?.status, res?.error);
-      // Nothing came out of this click → it doesn't count. A failed night
-      // pass after a good day render still counts: they got the day.
-      const used = (viz.used ?? 1) - (viz.afterDay ? 0 : 1);
-      session.set('viz', {...viz, ...idle, used});
+      console.error('[visualize] render failed', res.status, res.error);
+      refund();
       return Response.json({
         status: 'failed',
         message: viz.afterDay
@@ -109,6 +127,7 @@ export async function action({request, context}: Route.ActionArgs) {
           status: 'partial',
           image,
           variant: 'day',
+          id: night.id,
         } satisfies VisualizeResult);
       }
       // Night didn't start: the day render becomes the result.

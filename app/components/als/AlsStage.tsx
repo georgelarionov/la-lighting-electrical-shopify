@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import type {ShapeSize} from '~/lib/als';
+import {CONNECTOR_FT, spread, type ShapeSize} from '~/lib/als';
 
 /*
  * The configured ALS layout, drawn in 3D as seen from below: sections, the
@@ -13,7 +13,7 @@ import type {ShapeSize} from '~/lib/als';
  */
 const W_PROF = 0.24; // ft
 const H_PROF = 0.26;
-const NODE = 0.36; // connector block
+const HALF = CONNECTOR_FT / 2; // a connector reaches this far along each arm
 const DROP = 3; // ft of cable drawn up to the ceiling
 const VIEW = {t: -32, p: 36}; // yaw / pitch in degrees
 
@@ -25,71 +25,77 @@ type Solid = {
   faces: Face[];
   center: P3;
   diffuser?: P3[];
-  /** A connector block (its diffuser is a plus/L/T outline). */
+  /** A connector (its diffuser is a plus/L/T outline). */
   node?: boolean;
+  /** Hairlines where this part butts against the next one. */
+  seams?: Array<[P3, P3]>;
   cables?: P3[];
   /** Uplight: a soft pool on the ceiling, wider than the section. */
   wash?: P3[];
 };
 
-function box(
+/** A flat outline (clockwise, y south) extruded from z0 to z1. */
+function prism(
+  outline: Array<[number, number]>,
+  z0: number,
+  z1: number,
+): Face[] {
+  const sides = outline.flatMap(([x0, y0], i): Face[] => {
+    const [x1, y1] = outline[(i + 1) % outline.length];
+    if (x0 === x1 && y0 === y1) return [];
+    return [
+      {
+        n: [Math.sign(y1 - y0), -Math.sign(x1 - x0), 0],
+        pts: [
+          [x0, y0, z0],
+          [x1, y1, z0],
+          [x1, y1, z1],
+          [x0, y0, z1],
+        ],
+      },
+    ];
+  });
+  // The top face is never seen from below, so it is not drawn.
+  return [
+    {n: [0, 0, -1], bottom: true, pts: outline.map(([x, y]): P3 => [x, y, z0])},
+    ...sides,
+  ];
+}
+
+const box = (
   x0: number,
   x1: number,
   y0: number,
   y1: number,
   z0: number,
   z1: number,
-): Face[] {
-  // The top face is never seen from below, so it is not drawn.
-  return [
-    {
-      n: [0, 0, -1],
-      bottom: true,
-      pts: [
-        [x0, y0, z0],
-        [x1, y0, z0],
-        [x1, y1, z0],
-        [x0, y1, z0],
-      ],
-    },
-    {
-      n: [0, -1, 0],
-      pts: [
-        [x0, y0, z0],
-        [x1, y0, z0],
-        [x1, y0, z1],
-        [x0, y0, z1],
-      ],
-    },
-    {
-      n: [0, 1, 0],
-      pts: [
-        [x0, y1, z0],
-        [x1, y1, z0],
-        [x1, y1, z1],
-        [x0, y1, z1],
-      ],
-    },
-    {
-      n: [-1, 0, 0],
-      pts: [
-        [x0, y0, z0],
-        [x0, y1, z0],
-        [x0, y1, z1],
-        [x0, y0, z1],
-      ],
-    },
-    {
-      n: [1, 0, 0],
-      pts: [
-        [x1, y0, z0],
-        [x1, y1, z0],
-        [x1, y1, z1],
-        [x1, y0, z1],
-      ],
-    },
-  ];
-}
+) =>
+  prism(
+    [
+      [x0, y0],
+      [x1, y0],
+      [x1, y1],
+      [x0, y1],
+    ],
+    z0,
+    z1,
+  );
+
+/** Plus/L/T outline around (0, 0): arms reach `ext` where they meet a section, else stop at `w`. */
+const cross = (w: number, [E, S, Wd, N]: number[]): Array<[number, number]> => [
+  [w, -w],
+  [E, -w],
+  [E, w],
+  [w, w],
+  [w, S],
+  [-w, S],
+  [-w, w],
+  [-Wd, w],
+  [-Wd, -w],
+  [-w, -w],
+  [-w, -N],
+  [w, -N],
+];
 
 const CEIL = H_PROF + DROP;
 const band = (
@@ -113,25 +119,43 @@ const band = (
         [c - w, b, CEIL],
       ];
 
-function solidsOf(shape: ShapeSize): Solid[] {
+function solidsOf({segs, nodes}: ReturnType<typeof spread>): Solid[] {
   const isNode = (x: number, y: number) =>
-    shape.nodes.some((n) => n.x === x && n.y === y);
+    nodes.some((n) => n.x === x && n.y === y);
+  // Another section starts here: a straight joint.
+  const joined = (x: number, y: number, self: number) =>
+    segs.some(
+      (g, j) =>
+        j !== self &&
+        ((g.x1 === x && g.y1 === y) || (g.x2 === x && g.y2 === y)),
+    );
+  const hw = W_PROF / 2;
+  const iw = hw * 0.66;
+  const e = 0.03;
   const out: Solid[] = [];
-  shape.segs.forEach((g, i) => {
+  segs.forEach((g, i) => {
     const horiz = g.y1 === g.y2;
     const a = horiz ? Math.min(g.x1, g.x2) : Math.min(g.y1, g.y2);
     const b = horiz ? Math.max(g.x1, g.x2) : Math.max(g.y1, g.y2);
     const c = horiz ? g.y1 : g.x1;
-    const A = a + (isNode(horiz ? a : c, horiz ? c : a) ? NODE / 2 : 0);
-    const B = b - (isNode(horiz ? b : c, horiz ? c : b) ? NODE / 2 : 0);
-    const hw = W_PROF / 2;
-    const iw = hw * 0.66;
-    const e = 0.03;
+    const pt = (t: number) => (horiz ? ([t, c] as const) : ([c, t] as const));
+    const A = a + (isNode(...pt(a)) ? HALF : 0);
+    const B = b - (isNode(...pt(b)) ? HALF : 0);
     const at = (f: number, z: number, d = 0): P3 =>
       horiz ? [A + (B - A) * f, c + d, z] : [c + d, A + (B - A) * f, z];
+    const seam = (t: number): [P3, P3] =>
+      horiz
+        ? [
+            [t, c - hw, -0.002],
+            [t, c + hw, -0.002],
+          ]
+        : [
+            [c - hw, t, -0.002],
+            [c + hw, t, -0.002],
+          ];
     out.push({
       key: `s${i}`,
-      part: `section-${b - a} ft`,
+      part: `section-${g.ft} ft`,
       faces: horiz
         ? box(A, B, c - hw, c + hw, 0, H_PROF)
         : box(c - hw, c + hw, A, B, 0, H_PROF),
@@ -149,17 +173,21 @@ function solidsOf(shape: ShapeSize): Solid[] {
             [c + iw, B - e, -0.001],
             [c - iw, B - e, -0.001],
           ],
+      seams: [
+        ...(A !== a || joined(...pt(a), i) ? [seam(A)] : []),
+        ...(B !== b || joined(...pt(b), i) ? [seam(B)] : []),
+      ],
       cables: [at(0.1, H_PROF), at(0.9, H_PROF)],
       // Indirect light spreads: ~2.5 ft past each side, fading out (radial fill).
       wash: band(horiz, A - 1.5, B + 1.5, c, 2.6),
     });
   });
-  for (const n of shape.nodes) {
-    const h = NODE / 2;
-    // Connectors light too: the diffuser runs from each arm's joint through
-    // the center, so the line of light turns the corner without a dark block.
+  for (const n of nodes) {
+    // The connector is the profile itself: same width and height, its arms
+    // running HALF out to meet the sections, so only a hairline shows. Its
+    // diffuser runs through the center, so the light turns the corner.
     const arm = (dx: number, dy: number) =>
-      shape.segs.some(
+      segs.some(
         (g) =>
           (g.x1 === n.x &&
             g.y1 === n.y &&
@@ -170,34 +198,36 @@ function solidsOf(shape: ShapeSize): Solid[] {
             Math.sign(g.x1 - g.x2) === dx &&
             Math.sign(g.y1 - g.y2) === dy),
       );
-    const a = (W_PROF / 2) * 0.66;
-    const ext = (dx: number, dy: number) => (arm(dx, dy) ? h - 0.03 : a);
-    const [E, S, Wd, N] = [ext(1, 0), ext(0, 1), ext(-1, 0), ext(0, -1)];
-    const z = -0.013;
+    const dirs = [
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+      [0, -1],
+    ] as const;
+    const reach = (w: number, end: number) =>
+      dirs.map(([dx, dy]) => (arm(dx, dy) ? end : w));
+    const lift = ([x, y]: [number, number], z: number): P3 => [
+      n.x + x,
+      n.y + y,
+      z,
+    ];
     out.push({
       key: `n${n.x},${n.y}`,
       part: `connector-${n.type}`,
       node: true,
-      faces: box(n.x - h, n.x + h, n.y - h, n.y + h, -0.012, H_PROF + 0.012),
+      faces: prism(
+        cross(hw, reach(hw, HALF)).map(([x, y]) => [n.x + x, n.y + y]),
+        0,
+        H_PROF,
+      ),
       center: [n.x, n.y, H_PROF / 2],
-      diffuser: (
-        [
-          [a, -a],
-          [E, -a],
-          [E, a],
-          [a, a],
-          [a, S],
-          [-a, S],
-          [-a, a],
-          [-Wd, a],
-          [-Wd, -a],
-          [-a, -a],
-          [-a, -N],
-          [a, -N],
-        ] as const
-      ).map(([x, y]): P3 => [n.x + x, n.y + y, z]),
-      // Uplight from the connector: a small pool on the ceiling above it.
-      wash: band(true, n.x - 1.2, n.x + 1.2, n.y, 1.2),
+      diffuser: cross(iw, reach(iw, HALF - e)).map((p) => lift(p, -0.001)),
+      seams: dirs
+        .filter(([dx, dy]) => arm(dx, dy))
+        .map(([dx, dy]): [P3, P3] => [
+          [n.x + dx * HALF - dy * hw, n.y + dy * HALF - dx * hw, -0.002],
+          [n.x + dx * HALF + dy * hw, n.y + dy * HALF + dx * hw, -0.002],
+        ]),
     });
   }
   return out;
@@ -212,6 +242,7 @@ const PAINT = {
       end: '#26282c',
       bottom: '#111214',
       off: '#8d8f93',
+      seam: '#000',
     },
     unlit: {
       key: '#45474c',
@@ -219,6 +250,7 @@ const PAINT = {
       end: '#2f3135',
       bottom: '#18191b',
       off: '#e6e6e3',
+      seam: '#000',
     },
   },
   White: {
@@ -228,6 +260,7 @@ const PAINT = {
       end: '#b2b5b9',
       bottom: '#7d8085',
       off: '#9a9ca0',
+      seam: '#55585d',
     },
     unlit: {
       key: '#fbfbfb',
@@ -235,18 +268,21 @@ const PAINT = {
       end: '#dedfe1',
       bottom: '#d3d5d8',
       off: '#f4f4f2',
+      seam: '#9a9da2',
     },
   },
 } as const;
+// Diffuser face and its glow per color temperature: 3000K reads warm,
+// 3500K neutral, 4000K a clean cool white (never blue).
 const CORE: Record<string, string> = {
-  '3000K': '#fff',
-  '3500K': '#fafcff',
-  '4000K': '#ecf3ff',
+  '3000K': '#ffe6c2',
+  '3500K': '#fff4e6',
+  '4000K': '#fbfcff',
 };
 const BLOOM: Record<string, string> = {
-  '3000K': '#fff',
-  '3500K': '#f5f8ff',
-  '4000K': '#cfe0ff',
+  '3000K': '#ffbd70',
+  '3500K': '#ffe0b8',
+  '4000K': '#eef3ff',
 };
 
 export function AlsStage({
@@ -319,14 +355,15 @@ export function AlsStage({
 
   /* ------------------------------ projection ------------------------------ */
   const {w: W, h: H} = size;
-  const solids = solidsOf(shape);
-  const xs = shape.segs.flatMap((g) => [g.x1, g.x2]);
-  const ys = shape.segs.flatMap((g) => [g.y1, g.y2]);
+  const geo = spread(shape);
+  const solids = solidsOf(geo);
+  const xs = geo.segs.flatMap((g) => [g.x1, g.x2]);
+  const ys = geo.segs.flatMap((g) => [g.y1, g.y2]);
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
   const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
   const R = Math.max(
     1,
-    ...shape.segs.flatMap((g) => [
+    ...geo.segs.flatMap((g) => [
       Math.hypot(g.x1 - cx, g.y1 - cy),
       Math.hypot(g.x2 - cx, g.y2 - cy),
     ]),
@@ -411,13 +448,12 @@ export function AlsStage({
 
   // Section lengths, set just outside the layout. Sections drawn shorter
   // than a label (big layouts, phones) go unlabeled rather than pile up.
-  const labels = shape.segs
+  const labels = geo.segs
     .flatMap((g, i) => {
       const a = pr([g.x1, g.y1, 0]);
       const b = pr([g.x2, g.y2, 0]);
       if (Math.hypot(a.x - b.x, a.y - b.y) < 52) return [];
       const horiz = g.y1 === g.y2;
-      const len = Math.abs(g.x2 - g.x1) + Math.abs(g.y2 - g.y1);
       const mx = (g.x1 + g.x2) / 2;
       const my = (g.y1 + g.y2) / 2;
       const off = Math.max(0.75, 23 / scale);
@@ -426,7 +462,7 @@ export function AlsStage({
         : pr([mx + (Math.sign(mx - cx) || 1) * off, my, 0]);
       if (p.x < 28 || p.x > W - (lit ? 66 : 28) || p.y < 54 || p.y > H - 66)
         return [];
-      return [{key: i, x: p.x, y: p.y, text: `${len} ft`}];
+      return [{key: i, x: p.x, y: p.y, text: `${g.ft} ft`}];
     })
     .filter(
       (l, i, all) =>
@@ -614,20 +650,24 @@ export function AlsStage({
             }),
           )}
 
-          {/* bodies, far to near */}
-          {sorted.map((s) => {
-            const hl = highlight === s.part;
-            return (
-              <g key={s.key} style={{opacity: dim(s)}}>
-                {s.faces
-                  .filter((f) => facing(f.n) > 0)
-                  .map((f) => (
-                    <polygon
-                      key={f.n.join()}
-                      points={poly(f.pts)}
-                      style={{
-                        fill:
-                          hl && (s.node || !s.diffuser)
+          {/* Sides first, far to near, then every bottom on top: the bottoms
+              share z = 0, the plane nearest a viewer below, so no side can
+              hide them (a far connector stays whole next to a near section). */}
+          {[false, true].map((bottoms) =>
+            sorted.map((s) => {
+              const hl = highlight === s.part;
+              const blue = hl && (s.node || !s.diffuser);
+              return (
+                <g key={s.key + bottoms} style={{opacity: dim(s)}}>
+                  {s.faces
+                    .filter((f) => !!f.bottom === bottoms && facing(f.n) > 0)
+                    .map((f) => (
+                      <polygon
+                        // Connector sides share normals, so the points key them.
+                        key={f.pts[0].join()}
+                        points={poly(f.pts)}
+                        style={{
+                          fill: blue
                             ? '#3e6ae1'
                             : f.bottom
                               ? paint.bottom
@@ -636,30 +676,49 @@ export function AlsStage({
                                 : Math.abs(f.n[0])
                                   ? paint.end
                                   : paint.fill,
-                      }}
+                        }}
+                      />
+                    ))}
+                  {bottoms && s.diffuser && !(hl && s.node) && (
+                    <>
+                      <polygon points={poly(s.diffuser)} fill={paint.off} />
+                      {lit && (
+                        <polygon
+                          className="als-core"
+                          points={poly(s.diffuser)}
+                          style={{fill: core, opacity: down}}
+                        />
+                      )}
+                    </>
+                  )}
+                  {bottoms &&
+                    s.seams?.map(([a, b]) => {
+                      const p = pr(a);
+                      const q = pr(b);
+                      return (
+                        <line
+                          key={a.join()}
+                          x1={p.x.toFixed(1)}
+                          y1={p.y.toFixed(1)}
+                          x2={q.x.toFixed(1)}
+                          y2={q.y.toFixed(1)}
+                          stroke={paint.seam}
+                          strokeWidth="1"
+                        />
+                      );
+                    })}
+                  {bottoms && hl && !s.node && (
+                    <polygon
+                      points={poly(s.faces[0].pts)}
+                      fill="none"
+                      stroke="#6b8cff"
+                      strokeWidth="2"
                     />
-                  ))}
-                {s.diffuser && !(hl && s.node) && (
-                  <polygon points={poly(s.diffuser)} fill={paint.off} />
-                )}
-                {s.diffuser && lit && !(hl && s.node) && (
-                  <polygon
-                    className="als-core"
-                    points={poly(s.diffuser)}
-                    style={{fill: core, opacity: down}}
-                  />
-                )}
-                {hl && !s.node && (
-                  <polygon
-                    points={poly(s.faces[0].pts)}
-                    fill="none"
-                    stroke="#6b8cff"
-                    strokeWidth="2"
-                  />
-                )}
-              </g>
-            );
-          })}
+                  )}
+                </g>
+              );
+            }),
+          )}
         </g>
 
         {/* bloom: blurred copies of the lit diffusers */}
