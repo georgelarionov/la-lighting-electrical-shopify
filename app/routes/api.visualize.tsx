@@ -324,6 +324,7 @@ async function emailRenders(env: Env, viz: Viz, image: string) {
         attachments: views.map(([variant, content]) => ({
           filename: `room-preview-${variant}.jpg`,
           content,
+          content_type: 'image/jpeg',
         })),
       }),
     });
