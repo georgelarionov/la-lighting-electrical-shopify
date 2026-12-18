@@ -1,4 +1,5 @@
 import {COMPANY_NAME, CONTACT, SOCIAL} from '~/lib/site';
+import {responsive} from '~/lib/utils';
 
 /**
  * One place to build page metadata. Every route's `meta` should return
@@ -76,6 +77,38 @@ export function localBusinessLd() {
   };
 }
 
+/** Absolute URL for an imported asset: a path locally, already a CDN URL on Oxygen. */
+export const absUrl = (src: string) => new URL(src, SITE_URL).href;
+
+/** schema.org breadcrumb trail; the last item is the current page. */
+export function breadcrumbLd(items: Array<{name: string; path: string}>) {
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map(({name, path}, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name,
+      item: `${SITE_URL}${path}`,
+    })),
+  };
+}
+
+/** Google cuts titles around here. */
+const TITLE_MAX = 60;
+
+function preloadLink({src, sizes}: {src: string; sizes: string}) {
+  const image = responsive(src);
+  return {
+    tagName: 'link' as const,
+    rel: 'preload',
+    as: 'image',
+    href: image.src,
+    imageSrcSet: image.srcSet,
+    imageSizes: sizes,
+    fetchpriority: 'high',
+  };
+}
+
 type SeoInput = {
   /** Full, already-formatted <title>. Falls back to a brand default. */
   title?: string;
@@ -86,6 +119,8 @@ type SeoInput = {
   image?: string;
   type?: 'website' | 'article' | 'product';
   noindex?: boolean;
+  /** The page's main photo: requested ahead of the scripts. Same `sizes` as its <img>. */
+  preload?: {src: string; sizes: string};
 };
 
 export function seo({
@@ -95,9 +130,13 @@ export function seo({
   image,
   type = 'website',
   noindex = false,
+  preload,
 }: SeoInput = {}) {
-  const t = title ?? `${COMPANY_NAME} — Architectural Lighting & Electrical`;
-  const d = description ?? DEFAULT_DESCRIPTION;
+  let t = title ?? `${COMPANY_NAME} — Architectural Lighting & Electrical`;
+  // The brand suffix is 36 characters; Google shows the site name anyway.
+  const brand = ` | ${COMPANY_NAME}`;
+  if (t.length > TITLE_MAX && t.endsWith(brand)) t = t.slice(0, -brand.length);
+  const d = description || DEFAULT_DESCRIPTION;
   const canonical = `${SITE_URL}${url ?? ''}`;
   const img = image ?? OG_IMAGE;
 
@@ -119,6 +158,7 @@ export function seo({
     {name: 'twitter:image', content: img},
 
     {tagName: 'link', rel: 'canonical', href: canonical},
+    ...(preload ? [preloadLink(preload)] : []),
     // follow: links out of utility pages (e.g. the ALS builder) still count.
     ...(noindex ? [{name: 'robots', content: 'noindex, follow'}] : []),
   ];

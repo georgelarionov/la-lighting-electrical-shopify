@@ -1,6 +1,7 @@
 import {Link} from 'react-router';
 import mezzanine from '~/assets/resort-3.jpg?url';
 import terrace from '~/assets/resort-2.jpg?url';
+import {responsive} from '~/lib/utils';
 
 const project = '/projects/the-resort-playa-vista';
 
@@ -16,7 +17,8 @@ export function Projects() {
       <div className="grid gap-5 md:grid-cols-3 md:gap-6">
         <Link to={project} className="media-frame group md:col-span-2">
           <img
-            src={mezzanine}
+            {...responsive(mezzanine)}
+            sizes="(min-width: 768px) 60vw, 100vw"
             alt="Explore the lighting installation at The Resort in Playa Vista"
             width={1600}
             height={900}
@@ -27,7 +29,8 @@ export function Projects() {
         <div className="flex flex-col justify-between gap-6">
           <div className="media-frame hidden md:block">
             <img
-              src={terrace}
+              {...responsive(terrace)}
+              sizes="(min-width: 768px) 50vw, 100vw"
               alt="Lighting along the outdoor walkway at dusk"
               width={1600}
               height={900}

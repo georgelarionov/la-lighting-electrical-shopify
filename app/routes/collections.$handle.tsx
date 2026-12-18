@@ -4,7 +4,7 @@ import type {Route} from './+types/collections.$handle';
 import {Catalog} from '~/components/catalog/Catalog';
 import {loadCollection} from '~/lib/catalog.server';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
-import {seo, SITE_URL} from '~/lib/seo';
+import {breadcrumbLd, seo, SITE_URL} from '~/lib/seo';
 import {COMPANY_NAME} from '~/lib/site';
 
 export const meta: Route.MetaFunction = ({data, location}) => {
@@ -23,23 +23,10 @@ export const meta: Route.MetaFunction = ({data, location}) => {
       'script:ld+json': {
         '@context': 'https://schema.org',
         '@graph': [
-          {
-            '@type': 'BreadcrumbList',
-            itemListElement: [
-              {
-                '@type': 'ListItem',
-                position: 1,
-                name: 'Catalog',
-                item: `${SITE_URL}/collections`,
-              },
-              {
-                '@type': 'ListItem',
-                position: 2,
-                name: c.title,
-                item: `${SITE_URL}/collections/${c.handle}`,
-              },
-            ],
-          },
+          breadcrumbLd([
+            {name: 'Catalog', path: '/collections'},
+            {name: c.title, path: `/collections/${c.handle}`},
+          ]),
           {
             '@type': 'CollectionPage',
             name: c.title,
@@ -64,6 +51,8 @@ export const meta: Route.MetaFunction = ({data, location}) => {
 export async function loader({context, params, request}: Route.LoaderArgs) {
   const {handle} = params;
   if (!handle) throw redirect('/collections');
+  // Shopify's built-in "Home page" collection only feeds the homepage.
+  if (handle === 'frontpage') throw redirect('/collections', 301);
   const collection = await loadCollection(context.storefront, handle);
   redirectIfHandleIsLocalized(request, {handle, data: collection});
   return {collection};

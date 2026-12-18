@@ -8,6 +8,7 @@ import {Reveal} from '~/components/Reveal';
 import russ from '~/assets/russ-oshkin.jpg?url';
 import gym from '~/assets/resort-4.jpg?url';
 import walkway from '~/assets/resort-6.jpg?url';
+import {responsive} from '~/lib/utils';
 
 export const meta: Route.MetaFunction = ({location}) =>
   seo({
@@ -38,7 +39,8 @@ export default function About() {
         </div>
         <div className="media-frame lg:col-span-7">
           <img
-            src={gym}
+            {...responsive(gym)}
+            sizes="(min-width: 768px) 50vw, 100vw"
             alt="Two lines of suspended lighting over the fitness center at The Resort in Playa Vista"
             width={1600}
             height={900}
@@ -94,7 +96,8 @@ export default function About() {
         </div>
         <div className="media-frame max-lg:order-first lg:col-span-7">
           <img
-            src={walkway}
+            {...responsive(walkway)}
+            sizes="(min-width: 1280px) 1200px, 100vw"
             alt="Linear lights following the glass walkway in Playa Vista"
             width={1600}
             height={900}

@@ -3,7 +3,7 @@ import {Link} from 'react-router';
 import {Pause, Play} from 'lucide-react';
 import {Compare} from '~/components/Compare';
 import {ALS_HANDLE} from '~/lib/als';
-import {cn} from '~/lib/utils';
+import {cn, responsive} from '~/lib/utils';
 import lobby from '~/assets/resort-6.jpg?url';
 import systemView from '~/assets/home/als-band.jpg?url';
 import rectangle from '~/assets/home/als-band-sq.jpg?url';
@@ -15,6 +15,12 @@ import after from '~/assets/viz/demo-after.jpg?url';
 
 const system = `/products/${ALS_HANDLE}`;
 const design = `${system}/design`;
+
+/** The first slide: the homepage's main photo, preloaded in `_index`. */
+export const HERO = {
+  src: lobby,
+  sizes: '(min-width: 768px) 100vw, 140vw',
+};
 
 const slides = [
   {
@@ -50,6 +56,14 @@ export function HomeHero() {
   const [visible, setVisible] = useState(false);
   const [paused, setPaused] = useState(false);
   const [hidden, setHidden] = useState(false);
+  // The other slides' photos wait for the page, so they don't slow the first.
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    const done = () => setLoaded(true);
+    if (document.readyState === 'complete') done();
+    else window.addEventListener('load', done, {once: true});
+    return () => window.removeEventListener('load', done);
+  }, []);
 
   useEffect(() => {
     const onVisibility = () => setHidden(document.hidden);
@@ -111,19 +125,22 @@ export function HomeHero() {
               render ? 'als-stage isolate' : 'hero-photo',
             )}
           >
-            <img
-              src={slide.image}
-              alt={slide.alt}
-              {...(index === 0
-                ? {fetchpriority: 'high'}
-                : {fetchpriority: 'low'})}
-              className={cn(
-                'absolute inset-y-0 right-0 w-full',
-                render
-                  ? 'h-auto top-0 left-1/2 max-h-[46%] -translate-x-1/2 md:inset-y-0 md:left-auto md:my-auto md:max-h-full md:w-[58%] md:translate-x-0'
-                  : 'size-full object-cover object-[center_42%]',
-              )}
-            />
+            {(index === 0 || active || loaded) && (
+              <img
+                {...responsive(slide.image)}
+                sizes={render ? '(min-width: 768px) 58vw, 100vw' : HERO.sizes}
+                alt={slide.alt}
+                {...(index === 0
+                  ? {fetchpriority: 'high'}
+                  : {fetchpriority: 'low'})}
+                className={cn(
+                  'absolute inset-y-0 right-0 w-full',
+                  render
+                    ? 'h-auto top-0 left-1/2 max-h-[46%] -translate-x-1/2 md:inset-y-0 md:left-auto md:my-auto md:max-h-full md:w-[58%] md:translate-x-0'
+                    : 'size-full object-cover object-[center_42%]',
+                )}
+              />
+            )}
             <div className="container-page relative z-10 pb-20 md:pb-12">
               {render && <p className="type-eyebrow mb-2">New</p>}
               <Title className="type-hero">{slide.title}</Title>
@@ -259,7 +276,8 @@ export function DesignTools() {
               {layouts.map((option) => (
                 <img
                   key={option.id}
-                  src={option.image}
+                  {...responsive(option.image)}
+                  sizes="(min-width: 768px) 58vw, 130vw"
                   alt={option.alt}
                   aria-hidden={option !== layout}
                   loading="lazy"

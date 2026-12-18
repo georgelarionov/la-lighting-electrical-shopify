@@ -1,24 +1,32 @@
 import {Link, useLoaderData} from 'react-router';
 import type {Route} from './+types/projects.$handle';
-import {seo} from '~/lib/seo';
+import {absUrl, seo} from '~/lib/seo';
 import {Check} from 'lucide-react';
 import {PROJECTS, getProject} from '~/lib/projects';
 import {getServiceEntry} from '~/lib/services-catalog';
 import {PageHeader} from '~/components/PageHeader';
 import {ProjectList} from '~/components/ProjectList';
-import {ProjectVideo} from '~/components/ProjectVideo';
+import {ProjectVideo, VIDEO_POSTER} from '~/components/ProjectVideo';
 import {ProjectGallery} from '~/components/ProjectGallery';
 import {QuoteButton} from '~/components/QuoteButton';
 import {COMPANY_NAME} from '~/lib/site';
+import {responsive} from '~/lib/utils';
 
 export const meta: Route.MetaFunction = ({data, location}) => {
   if (!data?.project) {
     return seo({title: `Projects | ${COMPANY_NAME}`, url: location.pathname});
   }
+  const {title, location: place, summary, image} = data.project;
+  const city = place.split(',')[0];
   return seo({
-    title: `${data.project.title} | ${COMPANY_NAME}`,
-    description: data.project.summary,
+    title: `${title.includes(city) ? title : `${title}, ${city}`} | ${COMPANY_NAME}`,
+    description: summary,
     url: location.pathname,
+    image: absUrl(image),
+    preload: {
+      src: data.project.youtubeId ? VIDEO_POSTER : image,
+      sizes: '(min-width: 1280px) 1200px, 100vw',
+    },
   });
 };
 
@@ -67,7 +75,9 @@ export default function ProjectDetail() {
             <ProjectVideo youtubeId={project.youtubeId} alt={project.title} />
           ) : (
             <img
-              src={project.image}
+              {...responsive(project.image)}
+              fetchPriority="high"
+              sizes="(min-width: 1280px) 1200px, 100vw"
               alt={project.title}
               width={1600}
               height={900}

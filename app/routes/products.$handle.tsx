@@ -1,7 +1,7 @@
 import React, {useState, useRef, useEffect} from 'react';
 import {useLoaderData, Link, useNavigate} from 'react-router';
 import type {Route} from './+types/products.$handle';
-import {seo} from '~/lib/seo';
+import {breadcrumbLd, seo, SITE_URL} from '~/lib/seo';
 import {LISTING_FRAGMENT} from '~/lib/fragments';
 import {isListed, productCardTitle, productCardUrl} from '~/lib/catalog';
 import {B2BMoney, b2bPrice, useB2B} from '~/lib/b2b';
@@ -39,6 +39,7 @@ import {useAlsCartSections} from '~/lib/useAlsCartSections';
 import {parseTiers, tierFor, bulkUnit} from '~/lib/bulk';
 import rectangle from '~/assets/home/als-band-sq.jpg?url';
 import tee from '~/assets/home/als-t-slide.jpg?url';
+import openOffice from '~/assets/ftc/open-office.jpg?url';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
 import {cn} from '~/lib/utils';
 import {COMPANY_NAME, CONTACT} from '~/lib/site';
@@ -66,20 +67,63 @@ import {FTC_COPY, FTC_HANDLE} from '~/lib/ftc';
 export const meta: Route.MetaFunction = ({data, location}) => {
   // ponytail: canonical is now handled inside seo() via url — dropped the raw
   // {rel:'canonical'} descriptor (which was also malformed: rel/href without tagName).
-  const ftc = data?.product.handle === FTC_HANDLE;
-  return seo({
+  const product = data?.product;
+  const ftc = product?.handle === FTC_HANDLE;
+  const variant = product?.selectedOrFirstAvailableVariant;
+  const photo = product?.images.nodes[0]?.url;
+  const image = photo && `${photo}${photo.includes('?') ? '&' : '?'}width=1200`;
+  const description = ftc ? FTC_COPY.seoDescription : product?.seo?.description;
+  const base = seo({
     // The merchant-authored SEO title wins; it is written for the SERP
     // (marketing/.../reports/demand.md §3) and already fits in 60 chars.
     title: ftc
       ? FTC_COPY.seoTitle
-      : data?.product.seo?.title ||
-        `${data?.product.title ?? 'Product'} | ${COMPANY_NAME}`,
-    description: ftc
-      ? FTC_COPY.seoDescription
-      : (data?.product.seo?.description ?? ''),
+      : product?.seo?.title ||
+        `${product?.title ?? 'Product'} | ${COMPANY_NAME}`,
+    description: description || undefined,
     url: location.pathname,
     type: 'product',
+    image,
+    // The 4 ft pendant opens on the office scene in black, see FtcProduct.
+    preload:
+      ftc && variant?.selectedOptions.every((o) => o.value !== 'White')
+        ? {src: openOffice, sizes: '(min-width: 1024px) 60vw, 100vw'}
+        : undefined,
   });
+  if (!product || !variant) return base;
+  const path = `/products/${product.handle}`;
+  const name = productCardTitle(product);
+  return [
+    ...base,
+    {
+      'script:ld+json': {
+        '@context': 'https://schema.org',
+        '@graph': [
+          breadcrumbLd([
+            {name: 'Catalog', path: '/collections'},
+            {name, path},
+          ]),
+          // The offer is the variant on screen. No `brand`: Shopify's vendor
+          // is our supplier. No ratings: there are no product reviews.
+          {
+            '@type': 'Product',
+            name,
+            url: `${SITE_URL}${path}`,
+            ...(description ? {description} : {}),
+            ...(image ? {image: [image]} : {}),
+            offers: {
+              '@type': 'Offer',
+              url: `${SITE_URL}${path}`,
+              price: variant.price.amount,
+              priceCurrency: variant.price.currencyCode,
+              availability: `https://schema.org/${variant.availableForSale ? 'InStock' : 'OutOfStock'}`,
+              itemCondition: 'https://schema.org/NewCondition',
+            },
+          },
+        ],
+      },
+    },
+  ];
 };
 
 export async function loader(args: Route.LoaderArgs) {

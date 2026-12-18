@@ -2,6 +2,7 @@ import {Link} from 'react-router';
 import {ALS_HANDLE} from '~/lib/als';
 import {b2bLabel, useB2B} from '~/lib/b2b';
 import gym from '~/assets/resort-1.jpg?url';
+import {responsive} from '~/lib/utils';
 
 export function Services({volume}: {volume: boolean}) {
   const trade = b2bLabel(useB2B());
@@ -28,7 +29,8 @@ export function Services({volume}: {volume: boolean}) {
         </div>
         <div className="media-frame hidden md:block">
           <img
-            src={gym}
+            {...responsive(gym)}
+            sizes="(min-width: 768px) 50vw, 100vw"
             loading="lazy"
             width={1600}
             height={900}

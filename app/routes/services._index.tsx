@@ -14,12 +14,13 @@ import {COMPANY_NAME, CONTACT} from '~/lib/site';
 import {useSectionEnter} from '~/lib/useSectionEnter';
 import exterior from '~/assets/resort-2.jpg?url';
 import interior from '~/assets/resort-3.jpg?url';
+import {responsive} from '~/lib/utils';
 
 export const meta: Route.MetaFunction = ({location}) => {
   return seo({
-    title: `Services | ${COMPANY_NAME}`,
+    title: `Electrical Services in Los Angeles | ${COMPANY_NAME}`,
     description:
-      'Residential and commercial electrical services in Los Angeles County — panel upgrades, EV chargers, wiring, lighting, troubleshooting and repairs, with starting prices and free estimates.',
+      'Residential and commercial electrical services in Los Angeles County — panel upgrades, EV chargers, wiring, lighting and repairs, with starting prices.',
     url: location.pathname,
   });
 };
@@ -62,7 +63,8 @@ export default function ServicesAll() {
         </div>
         <div className="media-frame">
           <img
-            src={exterior}
+            {...responsive(exterior)}
+            sizes="(min-width: 768px) 50vw, 100vw"
             alt="Linear lighting above the outdoor walkway at The Resort in Playa Vista"
             width={1600}
             height={900}
@@ -110,7 +112,8 @@ export default function ServicesAll() {
       <section className="container-page section-y grid items-center gap-6 md:grid-cols-2 md:gap-gutter">
         <div className="media-frame">
           <img
-            src={interior}
+            {...responsive(interior)}
+            sizes="(min-width: 768px) 50vw, 100vw"
             alt="New linear lighting over the gym and stairwell in Playa Vista"
             loading="lazy"
             width={1600}

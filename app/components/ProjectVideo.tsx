@@ -1,6 +1,9 @@
 import {useState} from 'react';
 import {Play} from 'lucide-react';
 import installation from '~/assets/resort-6.jpg?url';
+import {responsive} from '~/lib/utils';
+
+export const VIDEO_POSTER = installation;
 
 /** Play the installation film only on request. */
 export function ProjectVideo({
@@ -34,7 +37,9 @@ export function ProjectVideo({
       className="group/vid relative block w-full"
     >
       <img
-        src={installation}
+        {...responsive(installation)}
+        sizes="(min-width: 1280px) 1200px, 100vw"
+        fetchPriority="high"
         alt=""
         width={1600}
         height={900}

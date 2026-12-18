@@ -1,7 +1,7 @@
 import {Link} from 'react-router';
 import type {Route} from './+types/team.russ-oshkin';
 import {Phone, Check} from 'lucide-react';
-import {seo, SITE_URL} from '~/lib/seo';
+import {absUrl, seo, SITE_URL} from '~/lib/seo';
 import {COMPANY_NAME, CONTACT} from '~/lib/site';
 import {Reveal} from '~/components/Reveal';
 import {QuoteButton} from '~/components/QuoteButton';
@@ -14,16 +14,16 @@ const LINKEDIN = 'https://www.linkedin.com/in/russ-oshkin/';
 export const meta: Route.MetaFunction = ({location}) => {
   const base = seo({
     title: `${NAME} — ${ROLE}, ${COMPANY_NAME}`,
-    description: `${NAME} is the owner of ${COMPANY_NAME}, a C-10 licensed lighting and electrical contractor in Los Angeles. Designing, fabricating and installing architectural lighting since 2004.`,
+    description: `${NAME} owns ${COMPANY_NAME}, a C-10 licensed contractor in Los Angeles. Architectural lighting since 2004.`,
     url: location.pathname,
-    image: `${SITE_URL}${russPhoto}`,
+    image: absUrl(russPhoto),
   });
   const ld = {
     '@context': 'https://schema.org',
     '@type': 'Person',
     name: NAME,
     jobTitle: ROLE,
-    image: `${SITE_URL}${russPhoto}`,
+    image: absUrl(russPhoto),
     url: `${SITE_URL}/team/russ-oshkin`,
     sameAs: [LINKEDIN],
     worksFor: {'@type': 'Organization', name: COMPANY_NAME, url: SITE_URL},

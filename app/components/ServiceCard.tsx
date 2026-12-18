@@ -1,6 +1,6 @@
 import {Link} from 'react-router';
 import {priceLabel, type ServiceEntry} from '~/lib/services-catalog';
-import {cn} from '~/lib/utils';
+import {cn, responsive} from '~/lib/utils';
 
 export function ServiceCard({
   service,
@@ -22,7 +22,8 @@ export function ServiceCard({
       <div className="media-frame row-span-2 aspect-3/2 w-full bg-tile md:max-h-[44svh]">
         <img
           alt=""
-          src={service.img}
+          {...responsive(service.img)}
+          sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
           width={1280}
           height={853}
           loading="lazy"

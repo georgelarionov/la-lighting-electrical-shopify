@@ -2,7 +2,7 @@ import {useSectionEnter} from '~/lib/useSectionEnter';
 import {useLoaderData} from 'react-router';
 import type {Route} from './+types/_index';
 import {CategoryStrip, HomeCatalog} from '~/components/catalog/HomeCatalog';
-import {DesignTools, HomeHero} from '~/components/sections/Spotlight';
+import {DesignTools, HERO, HomeHero} from '~/components/sections/Spotlight';
 import {TrustStrip} from '~/components/sections/TrustStrip';
 import {Services} from '~/components/sections/Services';
 import {Projects} from '~/components/sections/Projects';
@@ -17,17 +17,29 @@ import {
   describeQuoteLead,
   type HomeActionData,
 } from '~/lib/home-forms';
-import {seo} from '~/lib/seo';
+import {seo, SITE_URL} from '~/lib/seo';
 import {COMPANY_NAME} from '~/lib/site';
 import {createZohoLead} from '~/lib/zoho';
 
-export const meta: Route.MetaFunction = ({location}) =>
-  seo({
-    title: `Commercial LED Lighting & Installation | ${COMPANY_NAME}`,
+export const meta: Route.MetaFunction = ({location}) => [
+  ...seo({
+    title: 'Commercial LED Lighting & Electrical in Los Angeles | LALE',
     description:
       'Shop commercial LED lighting, design an ALS layout in 3D or preview a fixture in your room. Get a free lighting plan and licensed installation in Los Angeles.',
     url: location.pathname,
-  });
+    preload: HERO,
+  }),
+  // The name Google shows above the result.
+  {
+    'script:ld+json': {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: COMPANY_NAME,
+      alternateName: 'LALE',
+      url: `${SITE_URL}/`,
+    },
+  },
+];
 
 export async function loader({context}: Route.LoaderArgs) {
   const [products, articles] = await Promise.all([

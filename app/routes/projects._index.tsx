@@ -7,6 +7,7 @@ import {QuoteButton} from '~/components/QuoteButton';
 import {PageHeader} from '~/components/PageHeader';
 import {ProjectList} from '~/components/ProjectList';
 import {COMPANY_NAME} from '~/lib/site';
+import {responsive} from '~/lib/utils';
 
 export const meta: Route.MetaFunction = ({location}) =>
   seo({
@@ -78,7 +79,8 @@ export default function ProjectsIndex() {
           >
             <div className="media-frame md:col-span-7">
               <img
-                src={featured.image}
+                {...responsive(featured.image)}
+                sizes="(min-width: 768px) 58vw, 100vw"
                 alt="Linear lighting over the staircase and mezzanine in Playa Vista"
                 loading="eager"
                 width={1600}

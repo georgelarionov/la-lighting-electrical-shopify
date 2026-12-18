@@ -1,4 +1,4 @@
-import {useLoaderData} from 'react-router';
+import {redirect, useLoaderData} from 'react-router';
 import type {Route} from './+types/pages.$handle';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
 import {PageHeader} from '~/components/PageHeader';
@@ -31,6 +31,8 @@ async function loadCriticalData({context, request, params}: Route.LoaderArgs) {
   if (!params.handle) {
     throw new Error('Missing page handle');
   }
+  // The Shopify page behind this handle is empty; the real one is /contact.
+  if (params.handle === 'contact') throw redirect('/contact', 301);
 
   const [{page}] = await Promise.all([
     context.storefront.query(PAGE_QUERY, {

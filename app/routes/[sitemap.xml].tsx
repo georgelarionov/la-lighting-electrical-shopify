@@ -8,6 +8,7 @@ export async function loader({
   const response = await getSitemapIndex({
     storefront,
     request,
+    customChildSitemaps: ['/sitemap-site.xml'],
   });
 
   response.headers.set('Cache-Control', `max-age=${60 * 60 * 24}`);

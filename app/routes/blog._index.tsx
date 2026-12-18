@@ -6,7 +6,7 @@ import type {Route} from './+types/blog._index';
 import {seo} from '~/lib/seo';
 import {Reveal} from '~/components/Reveal';
 import {COMPANY_NAME} from '~/lib/site';
-import {cn} from '~/lib/utils';
+import {cn, responsive} from '~/lib/utils';
 import {categoryServiceHref} from '~/lib/blog';
 import {Subscription} from '~/components/Footer';
 import installation from '~/assets/resort-3.jpg?url';
@@ -367,7 +367,8 @@ function PostImage({
   }
   return (
     <img
-      src={installation}
+      {...responsive(installation)}
+      sizes="(min-width: 768px) 50vw, 100vw"
       alt="Lighting at The Resort, Playa Vista"
       loading={eager ? 'eager' : 'lazy'}
       className={className}

@@ -4,7 +4,7 @@ import {Box, ImageOff} from 'lucide-react';
 import {ALS_HANDLE} from '~/lib/als';
 import {cardImage} from '~/lib/catalog-media';
 import {ALS_CARD_DETAIL, type CatalogProduct} from '~/lib/catalog';
-import {cn} from '~/lib/utils';
+import {cn, responsive} from '~/lib/utils';
 
 type Props = {
   handle: string;
@@ -65,7 +65,8 @@ export function CatalogImage({
     return (
       <img
         data-cutout
-        src={cutout}
+        {...responsive(cutout)}
+        sizes={sizes}
         alt={alt}
         className={className}
         loading={loading}

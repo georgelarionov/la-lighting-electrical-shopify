@@ -1,6 +1,6 @@
 import {Link} from 'react-router';
 import {Minus, Plus, RectangleHorizontal} from 'lucide-react';
-import {cn} from '~/lib/utils';
+import {cn, responsive} from '~/lib/utils';
 import {
   CONNECTOR_FT,
   CONNECTORS,
@@ -389,7 +389,8 @@ export function AlsPreview({
       {layouts.map((layout) => (
         <img
           key={layout.id}
-          src={layout.src}
+          {...responsive(layout.src)}
+          sizes="(min-width: 1024px) 60vw, 100vw"
           alt={layout.alt}
           fetchPriority={layout.id === 'rectangle' ? 'high' : 'auto'}
           aria-hidden={layout.id !== shape}

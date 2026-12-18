@@ -5,10 +5,11 @@ import type {Route} from './+types/blog.$articleHandle';
 import {Clock} from 'lucide-react';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
 import {Reveal} from '~/components/Reveal';
-import {seo, SITE_URL, ORG_ID, ORG_LOGO} from '~/lib/seo';
+import {absUrl, seo, SITE_URL, ORG_ID, ORG_LOGO} from '~/lib/seo';
 import {COMPANY_NAME} from '~/lib/site';
 import {categoryServiceHref} from '~/lib/blog';
 import russAvatar from '~/assets/russ-avatar.jpg?url';
+import {responsive} from '~/lib/utils';
 
 // The blog's real author. When an article's Shopify author matches, the byline
 // links to the author bio page and carries a photo (EEAT). The byline uses a
@@ -49,17 +50,16 @@ const RETIRED = new Set([
 
 export const meta: Route.MetaFunction = ({data, location}) => {
   const a = data?.article;
-  const img = a?.hero
-    ? a.hero.startsWith('http')
-      ? a.hero
-      : `${SITE_URL}${a.hero}`
-    : undefined;
+  const img = a?.hero ? absUrl(a.hero) : undefined;
   const base = seo({
     title: `${a?.title ?? 'Blog'} | ${COMPANY_NAME}`,
     description: a?.description,
     url: location.pathname,
     type: 'article',
     image: img,
+    preload: a?.hero
+      ? {src: a.hero, sizes: '(min-width: 1280px) 1200px, 100vw'}
+      : undefined,
   });
   if (!a) return base;
 
@@ -90,6 +90,15 @@ export const meta: Route.MetaFunction = ({data, location}) => {
   };
   return [...base, {'script:ld+json': ld}];
 };
+
+/** Article photos come from the editor at full size; let the CDN resize them. */
+function resizeImages(html: string) {
+  return html.replace(
+    /<img(?![^>]*\ssrcset=)([^>]*?\ssrc="(https:\/\/cdn\.shopify\.com\/[^"]+)")/gi,
+    (_, attrs: string, src: string) =>
+      `<img srcset="${responsive(src.replaceAll('&amp;', '&')).srcSet?.replaceAll('&', '&amp;')}" sizes="(min-width: 768px) 720px, 100vw"${attrs}`,
+  );
+}
 
 function readTime(html: string) {
   const words = html
@@ -237,7 +246,8 @@ export default function Article() {
           <div className="mt-6 flex items-center gap-3">
             {author.photo ? (
               <img
-                src={author.photo}
+                {...responsive(author.photo)}
+                sizes="48px"
                 alt={author.name}
                 className="size-10 rounded-full object-cover"
               />
@@ -277,7 +287,9 @@ export default function Article() {
           <Reveal>
             <div className="overflow-hidden rounded-lg border border-hairline">
               <img
-                src={hero}
+                {...responsive(hero)}
+                fetchPriority="high"
+                sizes="(min-width: 1280px) 1200px, 100vw"
                 alt={heroAlt}
                 className="aspect-[16/9] w-full object-cover"
               />
@@ -289,14 +301,15 @@ export default function Article() {
       {/* body */}
       <article className="mx-auto max-w-[720px] px-5 py-14 sm:px-6">
         <div className="flex flex-col gap-6 text-[17px] leading-[1.7] text-ink/85">
-          <div className="rich-text" dangerouslySetInnerHTML={{__html: html}} />
+          <div className="rich-text" dangerouslySetInnerHTML={{__html: resizeImages(html)}} />
         </div>
 
         {/* author card */}
         <div className="mt-12 flex items-start gap-4 rounded-lg border border-hairline bg-parchment p-6">
           {author.photo ? (
             <img
-              src={author.photo}
+              {...responsive(author.photo)}
+                sizes="48px"
               alt={author.name}
               className="size-12 shrink-0 rounded-full object-cover"
             />

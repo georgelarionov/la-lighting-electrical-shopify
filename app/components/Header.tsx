@@ -25,7 +25,7 @@ import {Logo} from '~/components/Logo';
 import {buildNav} from '~/lib/nav';
 import {SERVICES} from '~/lib/services-catalog';
 import {CONTACT, MOBILE_NAV, PRIMARY_NAV} from '~/lib/site';
-import {cn} from '~/lib/utils';
+import {cn, responsive} from '~/lib/utils';
 
 interface HeaderProps {
   nav: NavQuery;
@@ -79,7 +79,8 @@ export function Header({cart, nav, isLoggedIn}: HeaderProps) {
     url: `/services/${s.id}`,
     thumb: (
       <img
-        src={s.img}
+        {...responsive(s.img)}
+        sizes="320px"
         alt=""
         width={1200}
         height={1200}

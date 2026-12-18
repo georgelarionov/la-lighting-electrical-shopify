@@ -36,7 +36,7 @@ import {
   SPECS,
 } from '~/lib/ftc';
 import {CONTACT} from '~/lib/site';
-import {cn} from '~/lib/utils';
+import {cn, responsive} from '~/lib/utils';
 import {useSectionEnter} from '~/lib/useSectionEnter';
 import simRoom from '~/assets/ftc/sim-room.jpg?url';
 import openOffice from '~/assets/ftc/open-office.jpg?url';
@@ -767,7 +767,8 @@ function GalleryImage({
     <img
       {...props}
       alt={thumbnail ? '' : slide.alt}
-      src={slide.src}
+      {...(slide.src ? responsive(slide.src) : {})}
+      sizes={thumbnail ? '80px' : zoom ? '100vw' : '(min-width: 1024px) 60vw, 100vw'}
       decoding="async"
       loading={thumbnail ? 'lazy' : 'eager'}
       fetchPriority={scene && !thumbnail && !zoom ? 'high' : 'auto'}

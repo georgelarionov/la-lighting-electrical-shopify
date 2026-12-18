@@ -6,7 +6,7 @@ import resort3 from '~/assets/resort-3.jpg?url';
 import resort4 from '~/assets/resort-4.jpg?url';
 import resort5 from '~/assets/resort-5.jpg?url';
 import resort6 from '~/assets/resort-6.jpg?url';
-import {cn} from '~/lib/utils';
+import {cn, responsive} from '~/lib/utils';
 
 type GalleryImage = {src: string; alt: string};
 
@@ -74,7 +74,8 @@ export function ProjectGallery({handle}: {handle: string}) {
           >
             <div className="overflow-hidden rounded-lg border border-hairline bg-parchment">
               <img
-                src={img.src}
+                {...responsive(img.src)}
+                sizes="(min-width: 1024px) 520px, 82vw"
                 alt={img.alt}
                 width={1600}
                 height={900}

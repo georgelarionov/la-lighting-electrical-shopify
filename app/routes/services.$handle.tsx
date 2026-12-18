@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {Link, redirect, useLoaderData} from 'react-router';
 import type {Route} from './+types/services.$handle';
-import {seo} from '~/lib/seo';
+import {absUrl, breadcrumbLd, ORG_ID, seo, SITE_URL} from '~/lib/seo';
 import {ServiceCard} from '~/components/ServiceCard';
 import {ServiceSteps} from '~/components/ServiceSteps';
 import {useSectionEnter} from '~/lib/useSectionEnter';
@@ -21,15 +21,69 @@ import track from '~/assets/mp/svc-track.jpg?url';
 import hospitality from '~/assets/project-6.jpg?url';
 import residential from '~/assets/mp/svc-design-hero.jpg?url';
 import gallery from '~/assets/mp/svc-museum.jpg?url';
+import {responsive} from '~/lib/utils';
 
 export const meta: Route.MetaFunction = ({data, location}) => {
   if (!data?.service)
     return seo({title: `Services | ${COMPANY_NAME}`, url: location.pathname});
-  return seo({
-    title: `${data.service.name} | ${COMPANY_NAME}`,
-    description: data.service.blurb,
-    url: location.pathname,
-  });
+  const {id, name, blurb, price, img} = data.service;
+  const path = `/services/${id}`;
+  const title = `${name} in Los Angeles`;
+  // As much as fits a search snippet (~160 characters).
+  const description = [
+    price && `${priceLabel(price)}.`,
+    'Licensed C-10 electricians in Los Angeles County.',
+  ].reduce<string>(
+    (text, next) =>
+      next && `${text} ${next}`.length <= 160 ? `${text} ${next}` : text,
+    blurb,
+  );
+  return [
+    ...seo({
+      title: `${title} | ${COMPANY_NAME}`,
+      description,
+      url: location.pathname,
+      image: absUrl(img),
+      preload: {src: img, sizes: '(min-width: 768px) 50vw, 100vw'},
+    }),
+    {
+      'script:ld+json': {
+        '@context': 'https://schema.org',
+        '@graph': [
+          breadcrumbLd([
+            {name: 'Services', path: '/services'},
+            {name, path},
+          ]),
+          {
+            '@type': 'Service',
+            name: title,
+            serviceType: name,
+            description: blurb,
+            url: `${SITE_URL}${path}`,
+            image: absUrl(img),
+            provider: {'@id': ORG_ID},
+            areaServed: {
+              '@type': 'AdministrativeArea',
+              name: 'Los Angeles County',
+            },
+            ...(typeof price === 'object'
+              ? {
+                  offers: {
+                    '@type': 'Offer',
+                    priceSpecification: {
+                      '@type': 'PriceSpecification',
+                      minPrice: price.from,
+                      priceCurrency: 'USD',
+                      ...(price.unit ? {unitText: price.unit} : {}),
+                    },
+                  },
+                }
+              : {}),
+          },
+        ],
+      },
+    },
+  ];
 };
 
 export async function loader({params}: Route.LoaderArgs) {
@@ -121,7 +175,7 @@ function ServicePage({service}: {service: ServiceEntry}) {
       </nav>
       <section className="container-page grid items-center gap-6 pt-3 pb-section md:grid-cols-2 md:gap-gutter md:pt-6">
         <div>
-          <h1 className="type-display">{service.name}</h1>
+          <h1 className="type-display">{service.name} in Los Angeles</h1>
           <p className="type-body mt-4 max-w-[56ch] text-ink-subtle">
             {detail?.lead ??
               'Send us a floor plan or photos. We’ll map the light levels in your room and send a layout, fixture list and quote.'}
@@ -162,7 +216,8 @@ function ServicePage({service}: {service: ServiceEntry}) {
         </div>
         <div className="media-frame aspect-4/3 w-full bg-tile md:max-h-[60svh]">
           <img
-            src={service.img}
+            {...responsive(service.img)}
+            sizes="(min-width: 768px) 50vw, 100vw"
             alt={service.name}
             width={1280}
             height={853}
@@ -468,7 +523,8 @@ function LightingDesign() {
         <div className="media-frame aspect-3/2 bg-tile">
           <img
             key={app}
-            src={APPLICATIONS[app].img}
+            {...responsive(APPLICATIONS[app].img)}
+            sizes="(min-width: 768px) 50vw, 100vw"
             alt=""
             loading="lazy"
             className="size-full object-cover motion-safe:animate-enter"

@@ -1,6 +1,6 @@
 import {useId, useRef, useState} from 'react';
 import {GripVertical} from 'lucide-react';
-import {cn} from '~/lib/utils';
+import {cn, responsive} from '~/lib/utils';
 
 /** Before/after: drag (or arrow keys) to wipe between the two images. */
 export function Compare({
@@ -66,7 +66,8 @@ export function Compare({
       </span>
       <img
         key={after}
-        src={after}
+        {...responsive(after)}
+        sizes="(min-width: 1024px) 60vw, 100vw"
         loading={loading}
         alt={alt}
         draggable={false}
@@ -82,7 +83,8 @@ export function Compare({
         style={{transform: `translateX(${pos - 100}%)`}}
       >
         <img
-          src={before}
+          {...responsive(before)}
+          sizes="(min-width: 1024px) 60vw, 100vw"
           loading={loading}
           alt=""
           draggable={false}

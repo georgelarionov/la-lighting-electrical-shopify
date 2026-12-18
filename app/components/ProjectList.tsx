@@ -1,5 +1,6 @@
 import {Link} from 'react-router';
 import type {Project} from '~/lib/projects';
+import {responsive} from '~/lib/utils';
 
 /** Photo cards for the project index and "More projects". */
 export function ProjectList({projects}: {projects: readonly Project[]}) {
@@ -14,7 +15,8 @@ export function ProjectList({projects}: {projects: readonly Project[]}) {
           >
             <div className="media-frame">
               <img
-                src={project.image}
+                {...responsive(project.image)}
+                sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
                 alt=""
                 width={1200}
                 height={900}
