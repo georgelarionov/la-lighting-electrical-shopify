@@ -206,6 +206,14 @@ export function spread(s: ShapeSize) {
   };
 }
 
+/** Does a section leave point `n` in direction (dx, dy)? */
+export const hasArm = (segs: Seg[], n: {x: number; y: number}, dx: number, dy: number) =>
+  segs.some(
+    (g) =>
+      (g.x1 === n.x && g.y1 === n.y && Math.sign(g.x2 - g.x1) === dx && Math.sign(g.y2 - g.y1) === dy) ||
+      (g.x2 === n.x && g.y2 === n.y && Math.sign(g.x1 - g.x2) === dx && Math.sign(g.y1 - g.y2) === dy),
+  );
+
 /** Size with the connectors in, to the nearest 0.5 ft: "8 ft", "≈ 8.5 × 4.5 ft". */
 export function sizeLabel(s: ShapeSize) {
   const {segs} = spread(s);

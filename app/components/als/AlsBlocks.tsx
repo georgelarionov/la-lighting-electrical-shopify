@@ -4,6 +4,7 @@ import {cn} from '~/lib/utils';
 import {
   CONNECTOR_FT,
   CONNECTORS,
+  hasArm,
   partsOf,
   sizeLabel,
   spread,
@@ -199,7 +200,7 @@ export function ConnectorGlyph({
 
 /* ------------------------------ shape diagram ------------------------------ */
 const S = 22; // px per foot — one scale for every shape (creative §2.2)
-const PAD = 34;
+const PAD = 50; // room for the connectors' 0.5 ft labels
 const T_BAR = 8;
 const ARM = (CONNECTOR_FT / 2) * S; // a connector's reach along each arm, px
 
@@ -305,18 +306,7 @@ export function ShapeDiagram({
       })}
       {nodes.map((n) => {
         const w = T_BAR / 2;
-        const has = (dx: number, dy: number) =>
-          segs.some(
-            (g) =>
-              (g.x1 === n.x &&
-                g.y1 === n.y &&
-                Math.sign(g.x2 - g.x1) === dx &&
-                Math.sign(g.y2 - g.y1) === dy) ||
-              (g.x2 === n.x &&
-                g.y2 === n.y &&
-                Math.sign(g.x1 - g.x2) === dx &&
-                Math.sign(g.y1 - g.y2) === dy),
-          );
+        const has = (dx: number, dy: number) => hasArm(segs, n, dx, dy);
         const r = (dx: number, dy: number) => (has(dx, dy) ? ARM - 0.5 : w);
         const [E, So, Wd, N] = [r(1, 0), r(0, 1), r(-1, 0), r(0, -1)];
         const pts = [
@@ -335,14 +325,37 @@ export function ShapeDiagram({
         ]
           .map(([x, y]) => `${px(n.x) + x},${py(n.y) + y}`)
           .join(' ');
+        // Its 0.5 ft, off the open side: outside an L, opposite a T's stem.
+        let [dx, dy] = [0, 0];
+        for (const [ax, ay] of [
+          [1, 0],
+          [0, 1],
+          [-1, 0],
+          [0, -1],
+        ] as const) {
+          if (!has(ax, ay)) [dx, dy] = [dx + ax, dy + ay];
+        }
+        if (!dx && !dy) [dx, dy] = [1, -1];
+        const k = 16 / Math.hypot(dx, dy);
         return (
-          <polygon
-            key={`${n.x},${n.y}`}
-            points={pts}
-            fill={white ? 'var(--canvas)' : 'var(--ink)'}
-            stroke={white ? 'var(--ink)' : 'none'}
-            strokeWidth={1}
-          />
+          <g key={`${n.x},${n.y}`}>
+            <polygon
+              points={pts}
+              fill={white ? 'var(--canvas)' : 'var(--ink)'}
+              stroke={white ? 'var(--ink)' : 'none'}
+              strokeWidth={1}
+            />
+            <text
+              x={px(n.x) + dx * k}
+              y={py(n.y) + dy * k + 3.5}
+              textAnchor={dx > 0 ? 'start' : dx < 0 ? 'end' : 'middle'}
+              fontSize={10}
+              fill="var(--ink-muted-48)"
+              style={{fontVariantNumeric: 'tabular-nums'}}
+            >
+              {CONNECTOR_FT} ft
+            </text>
+          </g>
         );
       })}
     </svg>

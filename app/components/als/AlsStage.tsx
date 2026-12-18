@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {CONNECTOR_FT, spread, type ShapeSize} from '~/lib/als';
+import {CONNECTOR_FT, hasArm, spread, type ShapeSize} from '~/lib/als';
 
 /*
  * The configured ALS layout, drawn in 3D as seen from below: sections, the
@@ -131,7 +131,8 @@ function solidsOf({segs, nodes}: ReturnType<typeof spread>): Solid[] {
     );
   const hw = W_PROF / 2;
   const iw = hw * 0.66;
-  const e = 0.03;
+  const e = 0.03; // diffuser inset at a free end cap
+  const ej = 0.008; // ...and at a joint: the hairline between two parts
   const out: Solid[] = [];
   segs.forEach((g, i) => {
     const horiz = g.y1 === g.y2;
@@ -141,6 +142,8 @@ function solidsOf({segs, nodes}: ReturnType<typeof spread>): Solid[] {
     const pt = (t: number) => (horiz ? ([t, c] as const) : ([c, t] as const));
     const A = a + (isNode(...pt(a)) ? HALF : 0);
     const B = b - (isNode(...pt(b)) ? HALF : 0);
+    const ea = A !== a || joined(...pt(a), i) ? ej : e;
+    const eb = B !== b || joined(...pt(b), i) ? ej : e;
     const at = (f: number, z: number, d = 0): P3 =>
       horiz ? [A + (B - A) * f, c + d, z] : [c + d, A + (B - A) * f, z];
     const seam = (t: number): [P3, P3] =>
@@ -162,16 +165,16 @@ function solidsOf({segs, nodes}: ReturnType<typeof spread>): Solid[] {
       center: at(0.5, H_PROF / 2),
       diffuser: horiz
         ? [
-            [A + e, c - iw, -0.001],
-            [B - e, c - iw, -0.001],
-            [B - e, c + iw, -0.001],
-            [A + e, c + iw, -0.001],
+            [A + ea, c - iw, -0.001],
+            [B - eb, c - iw, -0.001],
+            [B - eb, c + iw, -0.001],
+            [A + ea, c + iw, -0.001],
           ]
         : [
-            [c - iw, A + e, -0.001],
-            [c + iw, A + e, -0.001],
-            [c + iw, B - e, -0.001],
-            [c - iw, B - e, -0.001],
+            [c - iw, A + ea, -0.001],
+            [c + iw, A + ea, -0.001],
+            [c + iw, B - eb, -0.001],
+            [c - iw, B - eb, -0.001],
           ],
       seams: [
         ...(A !== a || joined(...pt(a), i) ? [seam(A)] : []),
@@ -186,18 +189,7 @@ function solidsOf({segs, nodes}: ReturnType<typeof spread>): Solid[] {
     // The connector is the profile itself: same width and height, its arms
     // running HALF out to meet the sections, so only a hairline shows. Its
     // diffuser runs through the center, so the light turns the corner.
-    const arm = (dx: number, dy: number) =>
-      segs.some(
-        (g) =>
-          (g.x1 === n.x &&
-            g.y1 === n.y &&
-            Math.sign(g.x2 - g.x1) === dx &&
-            Math.sign(g.y2 - g.y1) === dy) ||
-          (g.x2 === n.x &&
-            g.y2 === n.y &&
-            Math.sign(g.x1 - g.x2) === dx &&
-            Math.sign(g.y1 - g.y2) === dy),
-      );
+    const arm = (dx: number, dy: number) => hasArm(segs, n, dx, dy);
     const dirs = [
       [1, 0],
       [0, 1],
@@ -221,7 +213,7 @@ function solidsOf({segs, nodes}: ReturnType<typeof spread>): Solid[] {
         H_PROF,
       ),
       center: [n.x, n.y, H_PROF / 2],
-      diffuser: cross(iw, reach(iw, HALF - e)).map((p) => lift(p, -0.001)),
+      diffuser: cross(iw, reach(iw, HALF - ej)).map((p) => lift(p, -0.001)),
       seams: dirs
         .filter(([dx, dy]) => arm(dx, dy))
         .map(([dx, dy]): [P3, P3] => [
@@ -462,8 +454,36 @@ export function AlsStage({
         : pr([mx + (Math.sign(mx - cx) || 1) * off, my, 0]);
       if (p.x < 28 || p.x > W - (lit ? 66 : 28) || p.y < 54 || p.y > H - 66)
         return [];
-      return [{key: i, x: p.x, y: p.y, text: `${g.ft} ft`}];
+      return [{key: `s${i}`, x: p.x, y: p.y, text: `${g.ft} ft`, small: false}];
     })
+    // Each connector's own 0.5 ft, set off its open side (outside an L's
+    // corner, opposite a T's stem). Sections win when labels collide.
+    .concat(
+      geo.nodes.flatMap((n) => {
+        let [dx, dy] = [0, 0];
+        for (const [ax, ay] of [
+          [1, 0],
+          [0, 1],
+          [-1, 0],
+          [0, -1],
+        ] as const) {
+          if (!hasArm(geo.segs, n, ax, ay)) [dx, dy] = [dx + ax, dy + ay];
+        }
+        if (!dx && !dy) [dx, dy] = [Math.sign(n.x - cx) || 1, -1];
+        const k = Math.max(0.6, 20 / scale) / Math.hypot(dx, dy);
+        const p = pr([n.x + dx * k, n.y + dy * k, 0]);
+        if (p.x < 28 || p.x > W - 28 || p.y < 54 || p.y > H - 66) return [];
+        return [
+          {
+            key: `n${n.x},${n.y}`,
+            x: p.x,
+            y: p.y,
+            text: `${CONNECTOR_FT} ft`,
+            small: true,
+          },
+        ];
+      }),
+    )
     .filter(
       (l, i, all) =>
         !all
@@ -769,7 +789,13 @@ export function AlsStage({
           style={{fontFeatureSettings: '"tnum"'}}
         >
           {labels.map((l) => (
-            <text key={l.key} x={l.x} y={l.y + 4}>
+            <text
+              key={l.key}
+              x={l.x}
+              y={l.y + 4}
+              fontSize={l.small ? 12 : undefined}
+              opacity={l.small ? 0.75 : undefined}
+            >
               {l.text}
             </text>
           ))}
