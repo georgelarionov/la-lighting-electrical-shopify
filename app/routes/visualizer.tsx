@@ -44,17 +44,17 @@ export const meta: Route.MetaFunction = ({location}) =>
     url: location.pathname,
   });
 
+/** The fixtures on offer, in this order (owner 2026-12-18). */
+const PICKS = [ALS_HANDLE, FTC_HANDLE, 'led-linear-panel-pendant-light'];
+
 export async function loader({context}: Route.LoaderArgs) {
   const data = await context.storefront
     .query(VISUALIZER_PRODUCTS_QUERY, {cache: context.storefront.CacheShort()})
     .catch(() => null);
-  // Fixtures only: connectors and kits have nothing to show in a room.
-  const rank = (handle: string) =>
-    handle === ALS_HANDLE ? 0 : handle === FTC_HANDLE ? 1 : 2;
   const products = (data?.products.nodes ?? [])
     .filter(isListed)
-    .filter((p) => p.productType !== 'Lighting Accessories')
-    .sort((a, b) => rank(a.handle) - rank(b.handle))
+    .filter((p) => PICKS.includes(p.handle))
+    .sort((a, b) => PICKS.indexOf(a.handle) - PICKS.indexOf(b.handle))
     .map(({handle, title, featuredImage}) => ({
       handle,
       title: productCardTitle({handle, title}),
@@ -135,6 +135,7 @@ export default function Visualizer() {
   const [sms, setSms] = useState(false);
   const [left, setLeft] = useState(initialLeft);
   const [sending, setSending] = useState(false);
+  const [history, setHistory] = useState<Saved[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const run = useRef(0); // bumps on every new photo/render so stale polls stop
@@ -162,6 +163,36 @@ export default function Visualizer() {
     },
     [],
   );
+  useEffect(() => {
+    readHistory()
+      .then(setHistory)
+      .catch(() => {});
+  }, []);
+  const remember = (item: Saved) =>
+    saveHistory(item)
+      .then(readHistory)
+      .then(setHistory)
+      .catch(() => {}); // private mode or a full disk: no history, no error
+  const past = history.filter((h) => products.some((p) => p.handle === h.handle));
+
+  /** Open a past render on the result step, as it was. */
+  function reopen(item: Saved) {
+    if (busy) return;
+    run.current++;
+    const url = (b?: Blob) => b && URL.createObjectURL(b);
+    setHandle(item.handle);
+    setMode(item.mode);
+    setPhoto({blob: item.photo, url: url(item.photo)!, w: item.w, h: item.h});
+    setCheck({s: 'ok', space: item.space});
+    setResult({
+      handle: item.handle,
+      mode: item.mode,
+      day: url(item.day),
+      night: url(item.night),
+    });
+    setView(item.day ? 'day' : 'night');
+    goTo(3);
+  }
 
   function goTo(index: number) {
     setStep(index);
@@ -254,6 +285,15 @@ export default function Visualizer() {
     let jobId = res.id ?? '';
     const first: Variant = mode === 'night' ? 'night' : 'day';
     let current: Result = {handle: product.handle, mode};
+    const saved: Saved = {
+      id: Date.now(),
+      handle: product.handle,
+      mode,
+      space: check.space,
+      photo: photo.blob,
+      w: photo.w,
+      h: photo.h,
+    };
     setResult(null);
     setView(first);
     setJob({s: 'running', since: Date.now(), variant: first});
@@ -278,7 +318,9 @@ export default function Visualizer() {
         failedPolls = 0;
         jobId = p.id;
         since = Date.now();
-        current = {...current, day: toObjectUrl(p.image)};
+        saved.day = toBlob(p.image);
+        void remember(saved);
+        current = {...current, day: URL.createObjectURL(saved.day)};
         setResult(current);
         setLeft((n) => Math.max(0, n - 1));
         setView('day');
@@ -286,7 +328,10 @@ export default function Visualizer() {
         continue;
       }
       if (p && 'status' in p && p.status === 'done') {
-        current = {...current, [p.variant]: toObjectUrl(p.image)};
+        const blob = toBlob(p.image);
+        saved[p.variant] = blob;
+        void remember(saved);
+        current = {...current, [p.variant]: URL.createObjectURL(blob)};
         setResult(current);
         setView(p.variant);
         setLeft(p.left);
@@ -924,6 +969,45 @@ export default function Visualizer() {
             </div>
           )}
         </div>
+        {past.length > 0 && (
+          <details className="group mt-10 border-t border-hairline">
+            <summary className="type-body flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 hover:underline underline-offset-4">
+              Your previews ({past.length})
+              <ChevronDown
+                className="size-4 group-open:rotate-180 motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out"
+                aria-hidden
+              />
+            </summary>
+            <ul className="divide-y divide-hairline">
+              {past.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => reopen(item)}
+                    className="press flex w-full items-center gap-3 py-2 text-left hover:bg-parchment disabled:opacity-50"
+                  >
+                    <Thumb blob={item.day ?? item.night} />
+                    <span className="min-w-0">
+                      <span className="type-caption-strong block truncate">
+                        {products.find((p) => p.handle === item.handle)?.title}
+                      </span>
+                      <span className="type-fine block text-ink-subtle">
+                        {MODES.find((m) => m.id === item.mode)?.label} ·{' '}
+                        {new Date(item.id).toLocaleString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: 'numeric',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </section>
     </div>
   );
@@ -1036,10 +1120,72 @@ function messageOf(res: VisualizeResult | null) {
     : 'Something went wrong. Check your connection and try again.';
 }
 
-function toObjectUrl(b64: string) {
+function toBlob(b64: string) {
   const bin = atob(b64);
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-  return URL.createObjectURL(new Blob([bytes], {type: 'image/jpeg'}));
+  return new Blob([bytes], {type: 'image/jpeg'});
+}
+
+/* ------------------------ history (this browser only) ------------------------ */
+// ponytail: past renders live in this browser's IndexedDB, newest HISTORY_MAX
+// kept. Another device or a cleared browser starts empty; a cross-device
+// history needs the images stored server-side.
+type Saved = {
+  id: number; // Date.now() at the start, also its date
+  handle: string;
+  mode: Mode;
+  space: string;
+  photo: Blob;
+  w: number;
+  h: number;
+  day?: Blob;
+  night?: Blob;
+};
+const HISTORY_MAX = 12;
+function historyDb() {
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open('lale-visualizer', 1);
+    req.onupgradeneeded = () =>
+      req.result.createObjectStore('renders', {keyPath: 'id'});
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function readHistory() {
+  const db = await historyDb();
+  return new Promise<Saved[]>((resolve, reject) => {
+    const req = db.transaction('renders').objectStore('renders').getAll();
+    req.onsuccess = () =>
+      resolve((req.result as Saved[]).sort((a, b) => b.id - a.id));
+    req.onerror = () => reject(req.error);
+  });
+}
+async function saveHistory(item: Saved) {
+  const stale = (await readHistory())
+    .filter((o) => o.id !== item.id)
+    .slice(HISTORY_MAX - 1);
+  const tx = (await historyDb()).transaction('renders', 'readwrite');
+  tx.objectStore('renders').put(item);
+  for (const o of stale) tx.objectStore('renders').delete(o.id);
+  await new Promise((resolve, reject) => {
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function Thumb({blob}: {blob?: Blob}) {
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    if (!blob) return;
+    const u = URL.createObjectURL(blob);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [blob]);
+  return (
+    <span className="media-frame block aspect-3/2 w-20 shrink-0 bg-tile">
+      {url && <img src={url} alt="" className="size-full object-cover" />}
+    </span>
+  );
 }
 
 const VISUALIZER_PRODUCTS_QUERY = `#graphql
@@ -1050,7 +1196,6 @@ const VISUALIZER_PRODUCTS_QUERY = `#graphql
       nodes {
         ...Listing
         title
-        productType
       }
     }
   }

@@ -1812,7 +1812,7 @@ export type VisualizerProductsQueryVariables = StorefrontAPI.Exact<{
 export type VisualizerProductsQuery = {
   products: {
     nodes: Array<
-      Pick<StorefrontAPI.Product, 'title' | 'productType' | 'handle'> & {
+      Pick<StorefrontAPI.Product, 'title' | 'handle'> & {
         featuredImage?: StorefrontAPI.Maybe<
           Pick<StorefrontAPI.Image, 'url' | 'altText' | 'width' | 'height'>
         >;
@@ -1895,7 +1895,7 @@ interface GeneratedQueryTypes {
     return: PredictiveSearchQuery;
     variables: PredictiveSearchQueryVariables;
   };
-  '#graphql\n  #graphql\n  fragment Listing on Product {\n    handle\n    featuredImage {\n      url\n      altText\n      width\n      height\n    }\n    specs: metafield(namespace: "custom", key: "specs") {\n      references(first: 1) {\n        nodes {\n          ... on Metaobject { id }\n        }\n      }\n    }\n  }\n\n  query VisualizerProducts($country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    products(first: 100, sortKey: BEST_SELLING) {\n      nodes {\n        ...Listing\n        title\n        productType\n      }\n    }\n  }\n': {
+  '#graphql\n  #graphql\n  fragment Listing on Product {\n    handle\n    featuredImage {\n      url\n      altText\n      width\n      height\n    }\n    specs: metafield(namespace: "custom", key: "specs") {\n      references(first: 1) {\n        nodes {\n          ... on Metaobject { id }\n        }\n      }\n    }\n  }\n\n  query VisualizerProducts($country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    products(first: 100, sortKey: BEST_SELLING) {\n      nodes {\n        ...Listing\n        title\n      }\n    }\n  }\n': {
     return: VisualizerProductsQuery;
     variables: VisualizerProductsQueryVariables;
   };
