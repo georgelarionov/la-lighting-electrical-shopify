@@ -728,10 +728,6 @@ export default function Visualizer() {
                       ))}
                     </div>
                   )}
-                  <p className="type-caption text-ink-muted">
-                    This preview illustrates the look of the fixture. Actual
-                    placement and light levels may vary.
-                  </p>
                   <div className="grid gap-2">
                     <a
                       href={shown}
@@ -757,6 +753,12 @@ export default function Visualizer() {
                       {left} of {max} free previews left.
                     </p>
                   )}
+                  <p className="type-fine text-ink-subtle">
+                    AI-generated for reference only, not the final look of the
+                    product. It gives an idea of how the fixture could look in
+                    your space; the finish, size, placement and light may
+                    differ.
+                  </p>
                 </div>
               ) : (
                 job.s !== 'running' && (
