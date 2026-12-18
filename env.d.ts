@@ -21,5 +21,8 @@ declare global {
     ZOHO_LEAD_SOURCE: string;
     /** OpenAI key for /visualizer (room check + render) — see app/routes/api.visualize.tsx. */
     OPENAI_API_KEY: string;
+    /** Resend key + verified sender ("Name <x@domain>") — /visualizer emails the renders. Unset = no email. */
+    RESEND_API_KEY: string;
+    RESEND_FROM: string;
   }
 }

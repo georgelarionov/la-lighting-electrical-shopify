@@ -48,6 +48,7 @@ export const meta: Route.MetaFunction = ({location}) =>
 const PICKS = [ALS_HANDLE, FTC_HANDLE, 'led-linear-panel-pendant-light'];
 
 export async function loader({context}: Route.LoaderArgs) {
+  const {env} = context;
   const data = await context.storefront
     .query(VISUALIZER_PRODUCTS_QUERY, {cache: context.storefront.CacheShort()})
     .catch(() => null);
@@ -68,6 +69,7 @@ export async function loader({context}: Route.LoaderArgs) {
     lead: viz?.lead ?? null,
     max: RENDERS_PER_LEAD,
     left: RENDERS_PER_LEAD - (viz?.used ?? 0),
+    emails: Boolean(env.RESEND_API_KEY && env.RESEND_FROM),
   };
 }
 
@@ -113,6 +115,7 @@ export default function Visualizer() {
     lead: savedLead,
     max,
     left: initialLeft,
+    emails,
   } = useLoaderData<typeof loader>();
   const [params] = useSearchParams();
   const [handle, setHandle] = useState(
@@ -821,8 +824,9 @@ export default function Visualizer() {
                     ) : (
                       <fieldset disabled={sending} className="grid gap-2">
                         <p className="type-caption text-ink-muted">
-                          Your preview will appear here. A lighting designer may
-                          follow up with pricing.
+                          {emails
+                            ? 'Leave your contact details and we’ll email you the images. Your preview will also appear here.'
+                            : 'Your preview will appear here. A lighting designer may follow up with pricing.'}
                         </p>
                         {(
                           [

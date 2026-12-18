@@ -2,6 +2,8 @@ import type {Route} from './+types/api.visualize';
 import type {VisualizerProductQuery} from 'storefrontapi.generated';
 import {validateEmail} from '~/lib/home-forms';
 import {createZohoLead} from '~/lib/zoho';
+import {SITE_URL} from '~/lib/seo';
+import {COMPANY_NAME, CONTACT} from '~/lib/site';
 
 /**
  * Resource route behind /visualizer ("See it in your space"). Three intents:
@@ -43,6 +45,10 @@ type Viz = {
   next?: 'night';
   /** The running night job was made from a finished day render. */
   afterDay?: boolean;
+  /** That day render's job, re-read at the end to email both views. */
+  dayJob?: string;
+  /** The fixture being rendered, for the email. */
+  product?: {title: string; handle: string};
   size?: string;
   used?: number;
 };
@@ -61,7 +67,7 @@ export type VisualizeResult =
   | {status: 'failed'; message: string};
 
 export async function action({request, context}: Route.ActionArgs) {
-  const {env, session, storefront} = context;
+  const {env, session, storefront, waitUntil} = context;
   if (!env.OPENAI_API_KEY) {
     return fail(
       'The visualizer is offline right now — call us and we’ll mock it up for you.',
@@ -72,7 +78,12 @@ export async function action({request, context}: Route.ActionArgs) {
   const intent = fd.get('intent');
   const viz: Viz = session.get('viz') ?? {};
 
-  const idle = {job: undefined, next: undefined, afterDay: undefined};
+  const idle = {
+    job: undefined,
+    next: undefined,
+    afterDay: undefined,
+    dayJob: undefined,
+  };
   // Nothing came out of this click → it doesn't count. A failed night pass
   // after a good day render still counts: they got the day.
   const refund = () =>
@@ -122,6 +133,7 @@ export async function action({request, context}: Route.ActionArgs) {
           variant: 'night',
           next: undefined,
           afterDay: true,
+          dayJob: viz.job,
         });
         return Response.json({
           status: 'partial',
@@ -133,6 +145,9 @@ export async function action({request, context}: Route.ActionArgs) {
       // Night didn't start: the day render becomes the result.
     }
     session.set('viz', {...viz, ...idle});
+    // ponytail: only a finished render is emailed; a night that fails after a
+    // good day is not (the day is on screen to download).
+    waitUntil?.(emailRenders(env, viz, image));
     return Response.json({
       status: 'done',
       image,
@@ -266,10 +281,61 @@ export async function action({request, context}: Route.ActionArgs) {
     variant,
     next: mode === 'both' ? 'night' : undefined,
     afterDay: undefined,
+    dayJob: undefined,
+    product: {title: product.title, handle: product.handle},
     size,
     used: (viz.used ?? 0) + 1,
   });
   return Response.json({ok: true, id: job.id} satisfies VisualizeResult);
+}
+
+/** Email the finished views to the lead, via Resend. Never throws. */
+async function emailRenders(env: Env, viz: Viz, image: string) {
+  if (!env.RESEND_API_KEY || !env.RESEND_FROM || !viz.lead || !viz.product)
+    return;
+  const views: Array<[Variant, string]> = [[viz.variant ?? 'day', image]];
+  if (viz.afterDay && viz.dayJob) {
+    const day = (await openai(env, `${OPENAI}/${viz.dayJob}`))?.output?.find(
+      (o) => o.type === 'image_generation_call',
+    )?.result;
+    if (day) views.unshift(['day', day]);
+  }
+  const {title, handle} = viz.product;
+  const first = esc(viz.lead.name.split(/\s+/)[0] ?? '');
+  const html = `<p>Hi ${first},</p>
+<p>Here is your AI preview of the ${esc(title)} in your space. The ${views.length > 1 ? 'day and night images are' : 'image is'} attached.</p>
+<p>Want pricing or a lighting plan? Reply to this email or call ${CONTACT.phoneDisplay}.</p>
+<p><a href="${SITE_URL}/products/${encodeURIComponent(handle)}">View the fixture</a></p>
+<p>${COMPANY_NAME}</p>
+<p style="color:#6e6e73;font-size:12px">AI-generated for reference only, not the final look of the product. The finish, size, placement and light may differ.</p>`;
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: env.RESEND_FROM,
+        to: [viz.lead.email],
+        reply_to: [CONTACT.emailSales],
+        subject: `Your room preview: ${title}`,
+        html,
+        attachments: views.map(([variant, content]) => ({
+          filename: `room-preview-${variant}.jpg`,
+          content,
+        })),
+      }),
+    });
+    if (!res.ok)
+      console.error('[visualize] email', res.status, await res.text());
+  } catch (err) {
+    console.error('[visualize] email', err);
+  }
+}
+
+function esc(text: string) {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
 /**
