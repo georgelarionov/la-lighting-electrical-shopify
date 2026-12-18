@@ -54,7 +54,9 @@ export function useShellDialog(type: AsideType) {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     element.showModal();
-    element.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+    (
+      element.querySelector<HTMLInputElement>('input[type="search"]') ?? element
+    ).focus();
     return () => {
       element.close();
       document.body.style.overflow = previousOverflow;
@@ -81,6 +83,7 @@ export function Aside({
   return (
     <dialog
       ref={dialog}
+      tabIndex={-1}
       onCancel={close}
       aria-labelledby={id}
       className="shell-dialog fixed inset-0 h-full max-h-none w-full max-w-none overflow-hidden bg-ink/35 p-0 text-ink backdrop:bg-transparent"

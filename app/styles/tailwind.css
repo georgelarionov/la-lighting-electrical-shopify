@@ -745,6 +745,9 @@
 }
 
 @layer components {
+  /* An opening panel takes focus itself: iOS otherwise rings its first link. */
+  .shell-dialog:focus-visible { outline: none; }
+
   /* The simulator slider has a 44px touch area and a thin track. */
   .ftc-range {
     appearance: none;
@@ -868,7 +871,7 @@
     .als-step + .als-step { @apply mt-4 border-t border-hairline pt-4; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .als-model g { transition: opacity 160ms var(--ease-out); }
+    .als-glow, .als-model g { transition: opacity 160ms var(--ease-out); }
     .als-swap {
       transform-origin: center;
       animation: als-layout 210ms var(--ease-out);

@@ -415,6 +415,7 @@ function MobileNav({
   return (
     <dialog
       ref={dialog}
+      tabIndex={-1}
       onCancel={close}
       aria-label="Menu"
       className="shell-dialog fixed inset-0 h-full max-h-none w-full max-w-none overflow-hidden bg-tile-deep p-0 text-white backdrop:bg-transparent"

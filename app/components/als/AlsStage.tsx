@@ -491,8 +491,28 @@ export function AlsStage({
           .some((t) => Math.abs(t.x - l.x) < 42 && Math.abs(t.y - l.y) < 18),
     );
 
+  const line = lit ? '#fff' : '#1d1d1f';
   const fg = lit ? 'rgba(255,255,255,' : 'rgba(29,29,31,';
   const dim = (s: Solid) => (highlight && s.part !== highlight ? 0.22 : 1);
+
+  // The glow sits on its own layers, blurred by CSS: Safari runs an SVG
+  // <filter> on the CPU, which took the drag down to 5 fps.
+  const layer = {
+    viewBox: `0 0 ${W} ${H}`,
+    width: W,
+    height: H,
+    className: 'als-model absolute inset-0 h-full w-full select-none',
+    'aria-hidden': true,
+  };
+  const blurred = (px: number, opacity: number, children: React.ReactNode) => (
+    <svg
+      {...layer}
+      className={`${layer.className} overflow-visible will-change-transform`}
+      style={{filter: `blur(${px}px)`, opacity}}
+    >
+      {children}
+    </svg>
+  );
 
   return (
     <div
@@ -539,13 +559,7 @@ export function AlsStage({
       // Horizontal drags turn it; vertical swipes still scroll the page on phones.
       style={{touchAction: 'pan-y'}}
     >
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        width={W}
-        height={H}
-        className="als-model block h-full w-full select-none"
-        aria-hidden
-      >
+      <svg {...layer}>
         <defs>
           <radialGradient
             id="als-fade"
@@ -554,12 +568,9 @@ export function AlsStage({
             r={Math.max(W, H) * 0.55}
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0" stopColor="#fff" />
-            <stop offset="1" stopColor="#000" />
+            <stop offset="0" stopColor={line} stopOpacity={lit ? 0.07 : 0.09} />
+            <stop offset="1" stopColor={line} stopOpacity="0" />
           </radialGradient>
-          <mask id="als-fade-mask">
-            <rect width={W} height={H} fill="url(#als-fade)" />
-          </mask>
           <radialGradient
             id="als-wash"
             cx={ceilC.x}
@@ -570,28 +581,10 @@ export function AlsStage({
             <stop offset="0" stopColor={bloom} stopOpacity="0.13" />
             <stop offset="1" stopColor={bloom} stopOpacity="0" />
           </radialGradient>
-          <radialGradient id="als-up">
-            <stop offset="0" stopColor={bloom} stopOpacity="0.8" />
-            <stop offset="0.6" stopColor={bloom} stopOpacity="0.32" />
-            <stop offset="1" stopColor={bloom} stopOpacity="0" />
-          </radialGradient>
-          <filter id="als-b3" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="28" />
-          </filter>
-          <filter id="als-b1" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="9" />
-          </filter>
-          <filter id="als-b2" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="34" />
-          </filter>
         </defs>
 
         {/* ceiling */}
-        <g
-          mask="url(#als-fade-mask)"
-          stroke={`${fg}${lit ? 0.07 : 0.09})`}
-          strokeWidth="1"
-        >
+        <g stroke="url(#als-fade)" strokeWidth="1">
           {grid.map(([a, b]) => {
             const p = pr(a);
             const q = pr(b);
@@ -615,15 +608,26 @@ export function AlsStage({
             style={{opacity: Math.max(down, upl)}}
           />
         )}
+      </svg>
 
-        {/* uplight: the ceiling over each section */}
-        {lit && (
-          <g
-            key={`u${shapeKey}`}
-            className="als-glow als-swap"
-            style={{mixBlendMode: 'screen', opacity: upl}}
-          >
-            <g filter="url(#als-b3)" opacity="0.7">
+      {/* uplight: the ceiling over each section */}
+      {lit && (
+        <div
+          key={`u${shapeKey}`}
+          className="als-glow als-swap absolute inset-0"
+          style={{mixBlendMode: 'screen', opacity: upl}}
+        >
+          {blurred(
+            28,
+            0.7,
+            <>
+              <defs>
+                <radialGradient id="als-up">
+                  <stop offset="0" stopColor={bloom} stopOpacity="0.8" />
+                  <stop offset="0.6" stopColor={bloom} stopOpacity="0.32" />
+                  <stop offset="1" stopColor={bloom} stopOpacity="0" />
+                </radialGradient>
+              </defs>
               {solids.map(
                 (s) =>
                   s.wash && (
@@ -635,10 +639,12 @@ export function AlsStage({
                     />
                   ),
               )}
-            </g>
-          </g>
-        )}
+            </>,
+          )}
+        </div>
+      )}
 
+      <svg {...layer}>
         <g key={shapeKey} className="als-swap">
           {/* cables + canopies */}
           {solids.flatMap((s) =>
@@ -740,41 +746,47 @@ export function AlsStage({
             }),
           )}
         </g>
+      </svg>
 
-        {/* bloom: blurred copies of the lit diffusers */}
-        {lit && (
-          <g
-            key={`b${shapeKey}`}
-            className="als-glow als-swap"
-            style={{mixBlendMode: 'screen', opacity: down}}
-          >
-            <g filter="url(#als-b2)" opacity="0.42">
-              {solids.map(
-                (s) =>
-                  s.diffuser && (
-                    <polygon
-                      key={s.key}
-                      points={poly(s.diffuser)}
-                      style={{fill: bloom, opacity: dim(s)}}
-                    />
-                  ),
-              )}
-            </g>
-            <g filter="url(#als-b1)" opacity="0.6">
-              {solids.map(
-                (s) =>
-                  s.diffuser && (
-                    <polygon
-                      key={s.key}
-                      points={poly(s.diffuser)}
-                      style={{fill: core, opacity: dim(s)}}
-                    />
-                  ),
-              )}
-            </g>
-          </g>
-        )}
+      {/* bloom: blurred copies of the lit diffusers */}
+      {lit && (
+        <div
+          key={`b${shapeKey}`}
+          className="als-glow als-swap absolute inset-0"
+          style={{mixBlendMode: 'screen', opacity: down}}
+        >
+          {blurred(
+            34,
+            0.42,
+            solids.map(
+              (s) =>
+                s.diffuser && (
+                  <polygon
+                    key={s.key}
+                    points={poly(s.diffuser)}
+                    style={{fill: bloom, opacity: dim(s)}}
+                  />
+                ),
+            ),
+          )}
+          {blurred(
+            9,
+            0.6,
+            solids.map(
+              (s) =>
+                s.diffuser && (
+                  <polygon
+                    key={s.key}
+                    points={poly(s.diffuser)}
+                    style={{fill: core, opacity: dim(s)}}
+                  />
+                ),
+            ),
+          )}
+        </div>
+      )}
 
+      <svg {...layer}>
         {/* lengths */}
         <g
           className="tnum"
