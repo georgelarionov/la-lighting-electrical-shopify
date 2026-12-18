@@ -95,6 +95,7 @@ export function Footer({
           </a>
         </address>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-6 type-caption text-ink-muted">
+          <p className="w-full">{CONTACT.licenseDisclosure}</p>
           <div className="flex flex-wrap items-center gap-x-5">
             <span>
               © {new Date().getFullYear()} {COMPANY_NAME}

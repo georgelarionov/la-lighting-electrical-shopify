@@ -24,6 +24,9 @@ export const CONTACT = {
   tagline: 'Ambient Lighting Design for Small Spaces',
   /** Right-hand credential shown in the desktop utility bar. */
   licenseLine: 'Licensed C-10 electrical contractor',
+  /** Contractor license disclosure, owner's exact wording. Footer, every page. */
+  licenseDisclosure:
+    'Electrical installation by Ruslan Oshkin, California C‑10 Contractor, CSLB License #1144732.',
 } as const;
 
 /**
